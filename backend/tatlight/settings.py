@@ -7,12 +7,25 @@ from pathlib import Path
 from datetime import timedelta
 import os
 from decouple import config
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = config('SECRET_KEY', default='django-insecure-dev-key-change-in-production')
 DEBUG = config('DEBUG', default=True, cast=bool)
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1').split(',')
+CSRF_TRUSTED_ORIGINS = config(
+    'CSRF_TRUSTED_ORIGINS',
+    default='http://localhost:5173,http://127.0.0.1:5173',
+).split(',')
+
+# En production, refuser de démarrer avec la clé par défaut
+if not DEBUG and SECRET_KEY == 'django-insecure-dev-key-change-in-production':
+    raise ImproperlyConfigured(
+        'SECRET_KEY doit être définie dans .env en production. '
+        'Générez-la avec : python -c "from django.core.management.utils '
+        'import get_random_secret_key; print(get_random_secret_key())"'
+    )
 
 # Application definition
 INSTALLED_APPS = [
@@ -34,10 +47,12 @@ INSTALLED_APPS = [
     'products',
     'orders',
     'loyalty',
+    'newsletter',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -68,6 +83,7 @@ TEMPLATES = [
 WSGI_APPLICATION = 'tatlight.wsgi.application'
 
 # Database
+# SQLite par défaut (dev). En production, définir DATABASE_URL=postgres://...
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -75,10 +91,9 @@ DATABASES = {
     }
 }
 
-# Use PostgreSQL in production (set DATABASE_URL or individual settings)
-# if config('DATABASE_URL', default='').startswith('postgres'):
-#     import dj_database_url
-#     DATABASES['default'] = dj_database_url.config(default=config('DATABASE_URL'))
+if config('DATABASE_URL', default='').startswith('postgres'):
+    import dj_database_url
+    DATABASES['default'] = dj_database_url.config(default=config('DATABASE_URL'))
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -97,6 +112,14 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = 'static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+
+# Whitenoise : sert les fichiers statiques compressés en production
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 # Media files
 MEDIA_URL = '/media/'
@@ -129,6 +152,10 @@ REST_FRAMEWORK = {
         'user': '1000/day',
         'auth': '10/min',
         'register': '5/hour',
+        'resend': '5/hour',
+        'newsletter': '5/hour',
+        'coupon': '30/hour',
+        'payment': '10/min',
     },
 }
 
@@ -181,3 +208,18 @@ DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@tatlight.com'
 
 # Frontend URL
 FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:5173')
+
+# === Sécurité de production ===
+# Ces options ne s'activent que lorsque DEBUG=False (voir .env).
+if not DEBUG:
+    # Derrière un reverse proxy (nginx) qui termine le SSL
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=True, cast=bool)
+    SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=True, cast=bool)
+    CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=True, cast=bool)
+    SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=31536000, cast=int)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    X_FRAME_OPTIONS = 'DENY'

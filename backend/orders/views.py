@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+from decimal import Decimal
 
 import stripe
 from django.conf import settings
@@ -52,7 +53,7 @@ def complete_order(order):
 
     user = order.user
     if user:
-        points = int(order.total_amount * 10)
+        points = int(Decimal(order.total_amount) * 10)
         user.add_loyalty_points(points)
         LoyaltyTransaction.objects.create(
             user=user,
@@ -166,6 +167,7 @@ class CreateOrderView(APIView):
 
 class ConfirmPaymentView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = 'payment'
 
     def post(self, request):
         payment_intent_id = request.data.get('payment_intent_id')
@@ -176,6 +178,13 @@ class ConfirmPaymentView(APIView):
             intent = stripe.PaymentIntent.retrieve(payment_intent_id)
             if intent.status == 'succeeded':
                 order = get_object_or_404(Order, stripe_payment_intent_id=payment_intent_id)
+
+                # Contrôle d'accès : on ne peut confirmer que ses propres commandes
+                if order.user and order.user != request.user:
+                    return Response({
+                        'error': 'Vous ne pouvez pas confirmer cette commande.'
+                    }, status=status.HTTP_403_FORBIDDEN)
+
                 complete_order(order)
 
                 return Response({
@@ -378,6 +387,7 @@ class FlutterwaveInitializeView(APIView):
 
 class FlutterwaveVerifyView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'payment'
 
     def post(self, request):
         from .flutterwave import verify_transaction
@@ -392,6 +402,12 @@ class FlutterwaveVerifyView(APIView):
             order = Order.objects.get(order_number=tx_ref)
         except Order.DoesNotExist:
             return Response({'error': 'Commande introuvable.'}, status=status.HTTP_404_NOT_FOUND)
+
+        # Contrôle d'accès : un utilisateur connecté ne peut vérifier que ses propres commandes
+        if order.user and request.user.is_authenticated and order.user != request.user:
+            return Response({
+                'error': 'Cette commande ne vous appartient pas.'
+            }, status=status.HTTP_403_FORBIDDEN)
 
         if transaction_id:
             result = verify_transaction(transaction_id)
@@ -462,6 +478,7 @@ def flutterwave_webhook(request):
 
 class CouponValidateView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'coupon'
 
     def post(self, request):
         serializer = CouponValidateSerializer(data=request.data)
@@ -685,6 +702,7 @@ class FedaPayInitializeView(APIView):
 
 class FedaPayVerifyView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'payment'
 
     def post(self, request):
         from .fedapay import verify_transaction
@@ -697,6 +715,12 @@ class FedaPayVerifyView(APIView):
             order = Order.objects.get(fedapay_transaction_id=str(transaction_id))
         except Order.DoesNotExist:
             return Response({'error': 'Commande introuvable.'}, status=status.HTTP_404_NOT_FOUND)
+
+        # Contrôle d'accès : un utilisateur connecté ne peut vérifier que ses propres commandes
+        if order.user and request.user.is_authenticated and order.user != request.user:
+            return Response({
+                'error': 'Cette commande ne vous appartient pas.'
+            }, status=status.HTTP_403_FORBIDDEN)
 
         status_code, result = verify_transaction(transaction_id)
         if status_code in (200, 201) and result.get('status') == 'approved':

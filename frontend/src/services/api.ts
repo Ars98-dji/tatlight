@@ -1,7 +1,8 @@
 // src/services/api.ts
 import axios from 'axios';
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api'
+// En production, définir VITE_API_URL (ex: https://api.domaine.com/api)
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api'
 
 const REMEMBER_KEY = 'remember_me'
 
@@ -44,6 +45,32 @@ api.interceptors.request.use(
 );
 
 // Intercepteur pour gérer le rafraîchissement du token
+let refreshInFlight: Promise<string> | null = null
+
+// Rafraîchit l'access token avec déduplication : si plusieurs requêtes
+// reçoivent un 401 en même temps, une seule rotation est effectuée.
+// Le refresh token roté (ROTATE_REFRESH_TOKENS) est stocké.
+async function refreshAccessToken(): Promise<string> {
+  if (!refreshInFlight) {
+    const refreshToken = tokenStorage.get('refresh_token')
+    if (!refreshToken) {
+      return Promise.reject(new Error('No refresh token'))
+    }
+    refreshInFlight = axios
+      .post(`${API_BASE_URL}/auth/token/refresh/`, { refresh: refreshToken })
+      .then((response) => {
+        const { access, refresh } = response.data
+        tokenStorage.set('access_token', access)
+        if (refresh) tokenStorage.set('refresh_token', refresh)
+        return access as string
+      })
+      .finally(() => {
+        refreshInFlight = null
+      })
+  }
+  return refreshInFlight
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -53,21 +80,16 @@ api.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const refreshToken = tokenStorage.get('refresh_token');
-        const response = await axios.post(`${API_BASE_URL}/auth/token/refresh/`, {
-          refresh: refreshToken,
-        });
-
-        const { access } = response.data;
-        tokenStorage.set('access_token', access);
-
+        const access = await refreshAccessToken();
         originalRequest.headers.Authorization = `Bearer ${access}`;
         return api(originalRequest);
       } catch (refreshError) {
         // Token de rafraîchissement invalide, déconnecter l'utilisateur
         tokenStorage.remove('access_token');
         tokenStorage.remove('refresh_token');
-        window.location.href = '/login';
+        if (!window.location.pathname.startsWith('/connexion')) {
+          window.location.href = '/login';
+        }
         return Promise.reject(refreshError);
       }
     }
@@ -165,9 +187,14 @@ export const authService = {
     return response.data;
   },
 
-  // Vérifier l'adresse email
+  // Vérifier l'adresse email (connexion automatique si tokens retournés)
   verifyEmail: async (uid: string, token: string) => {
     const response = await api.get(`/auth/verify-email/${uid}/${token}/`);
+    if (response.data.tokens) {
+      tokenStorage.setRememberMe(true);
+      tokenStorage.set('access_token', response.data.tokens.access, true);
+      tokenStorage.set('refresh_token', response.data.tokens.refresh, true);
+    }
     return response.data;
   },
 
@@ -394,6 +421,24 @@ export const orderService = {
 
   fedapayVerify: async (transaction_id: string) => {
     const response = await api.post('/orders/fedapay/verify/', { transaction_id });
+    return response.data;
+  },
+};
+
+// === HOME (témoignages + statistiques dynamiques) ===
+
+export const homeService = {
+  getHomeData: async () => {
+    const response = await api.get('/home/');
+    return response.data;
+  },
+};
+
+// === NEWSLETTER ===
+
+export const newsletterService = {
+  subscribe: async (email: string) => {
+    const response = await api.post('/newsletter/subscribe/', { email });
     return response.data;
   },
 };

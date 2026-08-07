@@ -1,26 +1,28 @@
 
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider } from './hooks/useAuth'
 import { CartProvider } from './hooks/useCart'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import Home from '@/pages/Home'
-import Category from '@/pages/Category'
-import Product from '@/pages/Product'
-import Payment from '@/pages/Payment'
-import PaymentReturn from '@/pages/PaymentReturn'
-import Dashboard from '@/pages/Dashboard'
-import Admin from '@/pages/Admin'
-import Auth from '@/pages/Auth'
-import VerifyEmail from '@/pages/VerifyEmail'
-import ResetPasswordConfirm from '@/pages/ResetPasswordConfirm'
-import About from '@/pages/About'
-import Offline from '@/pages/Offline'
-import Cart from '@/pages/Cart'
-import Privacy from '@/pages/Privacy'
-import Terms from '@/pages/Terms'
-import Security from '@/pages/Security'
+
+const Category = lazy(() => import('@/pages/Category'))
+const Product = lazy(() => import('@/pages/Product'))
+const Payment = lazy(() => import('@/pages/Payment'))
+const PaymentReturn = lazy(() => import('@/pages/PaymentReturn'))
+const Dashboard = lazy(() => import('@/pages/Dashboard'))
+const Admin = lazy(() => import('@/pages/Admin'))
+const Auth = lazy(() => import('@/pages/Auth'))
+const VerifyEmail = lazy(() => import('@/pages/VerifyEmail'))
+const ResetPasswordConfirm = lazy(() => import('@/pages/ResetPasswordConfirm'))
+const About = lazy(() => import('@/pages/About'))
+const Offline = lazy(() => import('@/pages/Offline'))
+const Cart = lazy(() => import('@/pages/Cart'))
+const Privacy = lazy(() => import('@/pages/Privacy'))
+const Terms = lazy(() => import('@/pages/Terms'))
+const Security = lazy(() => import('@/pages/Security'))
 
 function SlashNormalizer() {
   const location = useLocation()
@@ -29,6 +31,29 @@ function SlashNormalizer() {
     return <Navigate to={`${clean}${location.search}${location.hash}`} replace />
   }
   return <Navigate to="/" replace />
+}
+
+const SITE_TITLES: Array<{ match: RegExp; title: string }> = [
+  { match: /^\/$/, title: 'Tatlight - Plateforme Premium de Contenus Digitaux' },
+  { match: /^\/categorie\//, title: 'Catégorie | Tatlight' },
+  { match: /^\/produit\//, title: 'Produit | Tatlight' },
+  { match: /^\/espace-utilisateur/, title: 'Mon espace | Tatlight' },
+  { match: /^\/panier/, title: 'Panier | Tatlight' },
+  { match: /^\/connexion|^\/login|^\/register/, title: 'Connexion | Tatlight' },
+  { match: /^\/a-propos/, title: 'À propos | Tatlight' },
+  { match: /^\/confidentialite/, title: 'Confidentialité | Tatlight' },
+  { match: /^\/conditions/, title: 'Conditions d\u2019utilisation | Tatlight' },
+  { match: /^\/securite/, title: 'Sécurité | Tatlight' },
+  { match: /^\/paiement/, title: 'Paiement | Tatlight' },
+]
+
+function RouteTitle() {
+  const location = useLocation()
+  useEffect(() => {
+    const match = SITE_TITLES.find((t) => t.match.test(location.pathname))
+    if (match) document.title = match.title
+  }, [location.pathname])
+  return null
 }
 
 function App() {
@@ -49,28 +74,35 @@ function App() {
             }}
           />
           <Header />
+          <RouteTitle />
           <main>
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/categorie/:type" element={<Category />} />
-              <Route path="/produit/:id" element={<Product />} />
-              <Route path="/paiement/retour" element={<PaymentReturn />} />
-              <Route path="/paiement/:id" element={<Payment />} />
-              <Route path="/espace-utilisateur" element={<Dashboard />} />
-              <Route path="/admin" element={<Admin />} />
-              <Route path="/connexion" element={<Auth />} />
-              <Route path="/login" element={<Auth />} />
-              <Route path="/register" element={<Auth />} />
-              <Route path="/verify-email/:uid/:token" element={<VerifyEmail />} />
-              <Route path="/reset-password/:uid/:token" element={<ResetPasswordConfirm />} />
-              <Route path="/a-propos" element={<About />} />
-              <Route path="/panier" element={<Cart />} />
-              <Route path="/hors-connexion" element={<Offline />} />
-              <Route path="/confidentialite" element={<Privacy />} />
-              <Route path="/conditions" element={<Terms />} />
-              <Route path="/securite" element={<Security />} />
-              <Route path="*" element={<SlashNormalizer />} />
-            </Routes>
+            <Suspense fallback={
+              <div className="min-h-[60vh] flex items-center justify-center">
+                <div className="animate-spin w-10 h-10 border-4 border-[#C9A227] border-t-transparent rounded-full" />
+              </div>
+            }>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/categorie/:type" element={<Category />} />
+                <Route path="/produit/:id" element={<Product />} />
+                <Route path="/paiement/retour" element={<PaymentReturn />} />
+                <Route path="/paiement/:id?" element={<Payment />} />
+                <Route path="/espace-utilisateur" element={<Dashboard />} />
+                <Route path="/admin" element={<Admin />} />
+                <Route path="/connexion" element={<Auth />} />
+                <Route path="/login" element={<Auth />} />
+                <Route path="/register" element={<Auth />} />
+                <Route path="/verify-email/:uid/:token" element={<VerifyEmail />} />
+                <Route path="/reset-password/:uid/:token" element={<ResetPasswordConfirm />} />
+                <Route path="/a-propos" element={<About />} />
+                <Route path="/panier" element={<Cart />} />
+                <Route path="/hors-connexion" element={<Offline />} />
+                <Route path="/confidentialite" element={<Privacy />} />
+                <Route path="/conditions" element={<Terms />} />
+                <Route path="/securite" element={<Security />} />
+                <Route path="*" element={<SlashNormalizer />} />
+              </Routes>
+            </Suspense>
           </main>
           <Footer />
         </div>

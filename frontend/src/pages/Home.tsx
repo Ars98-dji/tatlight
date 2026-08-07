@@ -2,9 +2,12 @@ import React, { useState, useEffect, useRef } from "react"
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {BookOpen, Layout, GraduationCap, Star, TrendingUp, Sparkles, ArrowRight, Users, ChevronRight, Mail, ChevronDown, ShieldCheck, Zap, Headphones} from 'lucide-react'
-import { productService } from '../services/api'
+import { productService, newsletterService, homeService } from '../services/api'
+import toast from 'react-hot-toast'
 
 interface Product { id: string; type: string; title: string; slug: string; short_description: string; price: string; compare_price?: string; image?: string; category_name: string; category_slug: string; sales_count: number; rating: string; rating_count: number; is_featured: boolean; }
+
+interface Testimonial { id: number | string; name: string; role: string; content: string; rating: number; avatar?: string | null }
 
 const iconMap: Record<string, any> = { ebook: BookOpen, template: Layout, formation: GraduationCap }
 
@@ -75,6 +78,27 @@ export default function Home() {
   const [openFaq, setOpenFaq] = useState<number | null>(0)
   const [email, setEmail] = useState('')
   const [subscribed, setSubscribed] = useState(false)
+  const [subscribing, setSubscribing] = useState(false)
+  const [testimonials, setTestimonials] = useState<Testimonial[]>([])
+  const [stats, setStats] = useState({ products: 0, sales: 0, members: 0, avg_rating: 0 })
+  const [statsLoaded, setStatsLoaded] = useState(false)
+
+  useEffect(() => {
+    homeService.getHomeData()
+      .then((data) => {
+        if (data.testimonials?.length) setTestimonials(data.testimonials)
+        if (data.stats) {
+          setStats({
+            products: data.stats.products || 0,
+            sales: data.stats.sales || 0,
+            members: data.stats.members || 0,
+            avg_rating: Math.round((data.stats.avg_rating / 5) * 100),
+          })
+        }
+        setStatsLoaded(true)
+      })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     Promise.all([
@@ -115,12 +139,6 @@ export default function Home() {
 
   const featured = featuredProducts.length > 0 ? featuredProducts[0] : null
 
-  const testimonials = [
-    { id: 1, name: 'DJIVOEDO Aurole', role: 'Créatrice de contenu', content: 'Tatlight a transformé ma façon de créer du contenu. Les templates sont exceptionnels !', rating: 5, avatar: '/images/ECQP9469.JPG' },
-    { id: 2, name: 'Aristofane LOKO', role: 'Développeur web', content: "Les instrumentales sont d'une qualité professionnelle. Je recommande vivement.", rating: 5, avatar: '/images/aristofane.png' },
-    { id: 3, name: 'Mirco SOUNOUVOU', role: 'Technicien Supérieur', content: "Une plateforme inspirante qui m'accompagne dans mon évolution créative.", rating: 5, avatar: '/images/WhatsApp Image 2026-02-14 at 12.48.19.jpeg' },
-  ]
-
   return (
     <div className="min-h-screen bg-white overflow-hidden">
       <section className="relative overflow-hidden py-16 md:py-40">
@@ -140,7 +158,7 @@ export default function Home() {
               <span className="text-sm font-medium tracking-wide text-[#A07C12]">Ebooks · Templates · Formations</span>
             </motion.div>
 
-            <motion.div variants={itemVariants} className="h-[140px] md:h-[210px] flex items-center justify-center mb-8 md:mb-6">
+            <motion.div variants={itemVariants} className="min-h-[140px] md:min-h-[210px] flex items-center justify-center mb-8 md:mb-6">
               <AnimatePresence mode="wait">
                 <motion.h1
                   key={phraseIndex}
@@ -204,7 +222,7 @@ export default function Home() {
                 <Link to={`/categorie/${cat.slug}`} className="relative bg-white border border-gray-200 rounded-2xl overflow-hidden hover:border-[#C9A227] transition-all duration-300 hover:shadow-xl block h-full">
                   {categoryImages[cat.slug] && (
                     <div className="relative h-44 overflow-hidden">
-                      <img src={categoryImages[cat.slug]} alt={cat.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      <img loading="lazy" src={categoryImages[cat.slug]} alt={cat.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#0D1B2A]/70 via-transparent to-transparent" />
                       <div className="absolute bottom-3 left-4 w-12 h-12 bg-white/95 rounded-xl flex items-center justify-center shadow-lg group-hover:bg-[#C9A227] transition-colors duration-300">
                         {React.createElement(iconMap[cat.slug === 'ebooks' ? 'ebook' : cat.slug === 'templates' ? 'template' : 'formation'] || BookOpen, { className: 'w-6 h-6 transition-colors', style: { color: '#A07C12' } })}
@@ -253,7 +271,7 @@ export default function Home() {
                 <div className="grid md:grid-cols-2 gap-8 p-8">
                   <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-gray-100">
                     {featured.image ? (
-                      <img src={featured.image} alt={featured.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      <img loading="lazy" src={featured.image} alt={featured.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center"><BookOpen className="w-16 h-16 text-gray-300" /></div>
                     )}
@@ -318,7 +336,7 @@ export default function Home() {
                   <Link to={`/produit/${product.slug}`} className="group block bg-white border border-[#C9A227]/20 rounded-2xl overflow-hidden hover:border-[#C9A227]/60 transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
                     <div className="relative aspect-[4/3] overflow-hidden bg-[#C9A227]/5">
                       {product.image ? (
-                        <img src={product.image} alt={product.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                        <img loading="lazy" src={product.image} alt={product.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center"><TrendingUp className="w-10 h-10 text-[#C9A227]/30" /></div>
                       )}
@@ -359,6 +377,7 @@ export default function Home() {
         </div>
       </section>
 
+      {testimonials.length > 0 && (
       <section className="py-16 md:py-24">
         <div className="container mx-auto px-4">
           <motion.div
@@ -386,7 +405,13 @@ export default function Home() {
                 <div className="flex items-center gap-1 mb-4">{[...Array(t.rating)].map((_, i) => (<Star key={i} className="w-4 h-4 fill-[#C9A227] text-[#C9A227]" />))}</div>
                 <p className="text-gray-600 mb-6 leading-relaxed italic">"{t.content}"</p>
                 <div className="flex items-center gap-3">
-                  <img src={t.avatar} alt={t.name} className="w-12 h-12 rounded-full object-cover border-2 border-[#C9A227]/30" />
+                  {t.avatar ? (
+                    <img loading="lazy" src={t.avatar} alt={t.name} className="w-12 h-12 rounded-full object-cover border-2 border-[#C9A227]/30" />
+                  ) : (
+                    <div className="w-12 h-12 rounded-full bg-[#C9A227]/20 border-2 border-[#C9A227]/30 flex items-center justify-center text-[#A07C12] font-bold">
+                      {t.name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()}
+                    </div>
+                  )}
                   <div><div className="text-gray-900 font-semibold">{t.name}</div><div className="text-gray-500 text-sm">{t.role}</div></div>
                 </div>
               </motion.div>
@@ -394,7 +419,9 @@ export default function Home() {
           </div>
         </div>
       </section>
+      )}
 
+      {statsLoaded && (
       <section className="py-16 bg-[#0D1B2A]">
         <div className="container mx-auto px-4" data-animate>
           <motion.div
@@ -404,13 +431,14 @@ export default function Home() {
             viewport={{ once: true }}
             className="grid grid-cols-2 md:grid-cols-4 gap-8"
           >
-            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={5000} suffix="+" /></div><div className="text-gray-300">Membres Actifs</div></div>
-            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={600} suffix="+" /></div><div className="text-gray-300">Contenus Premium</div></div>
-            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={98} suffix="%" /></div><div className="text-gray-300">Satisfaction</div></div>
+            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={stats.members} suffix="+" /></div><div className="text-gray-300">Membres Actifs</div></div>
+            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={stats.products} suffix="+" /></div><div className="text-gray-300">Contenus Premium</div></div>
+            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={stats.avg_rating} suffix="%" /></div><div className="text-gray-300">Satisfaction</div></div>
             <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={24} suffix="/7" /></div><div className="text-gray-300">Support</div></div>
           </motion.div>
         </div>
       </section>
+      )}
 
       <section className="py-16 md:py-24 bg-gradient-to-b from-[#FBF7EF]/50 to-white">
         <div className="container mx-auto px-4">
@@ -432,7 +460,19 @@ export default function Home() {
               </div>
             ) : (
               <form
-                onSubmit={(e) => { e.preventDefault(); if (email.trim()) setSubscribed(true) }}
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  if (!email.trim() || subscribing) return
+                  setSubscribing(true)
+                  try {
+                    await newsletterService.subscribe(email.trim())
+                    setSubscribed(true)
+                  } catch {
+                    toast.error("Impossible de vous inscrire. Réessayez plus tard.")
+                  } finally {
+                    setSubscribing(false)
+                  }
+                }}
                 className="relative z-10 flex flex-col sm:flex-row gap-4 max-w-xl mx-auto"
               >
                 <input
@@ -443,7 +483,7 @@ export default function Home() {
                   placeholder="Votre adresse email"
                   className="flex-1 px-6 py-4 bg-white/10 border border-white/20 rounded-full text-white placeholder:text-gray-400 focus:outline-none focus:border-[#C9A227] focus:bg-white/15 transition-all"
                 />
-                <button type="submit" className="px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all flex items-center justify-center gap-2">
+                <button type="submit" disabled={subscribing} className="px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all flex items-center justify-center gap-2 disabled:opacity-50">
                   S'inscrire <ArrowRight className="w-5 h-5" />
                 </button>
               </form>

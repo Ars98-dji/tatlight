@@ -1,4 +1,4 @@
-import { useState, createContext, useContext, ReactNode, useEffect } from 'react';
+import { useState, createContext, useContext, ReactNode, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
 
 interface CartItem {
@@ -42,7 +42,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(storageKey, JSON.stringify(items));
   }, [storageKey, cartKey, items]);
 
-  const addItem = (item: CartItem) => {
+  const addItem = useCallback((item: CartItem) => {
     setItems(prev => {
       const existing = prev.find(i => i.productId === item.productId);
       if (existing) {
@@ -50,13 +50,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       return [...prev, item];
     });
-  };
+  }, []);
 
-  const removeItem = (productId: string) => {
+  const removeItem = useCallback((productId: string) => {
     setItems(prev => prev.filter(i => i.productId !== productId));
-  };
+  }, []);
 
-  const clearCart = () => setItems([]);
+  const clearCart = useCallback(() => setItems([]), []);
 
   const totalItems = items.reduce((sum, i) => sum + i.quantity, 0);
   const totalPrice = items.reduce((sum, i) => sum + Number(i.price) * i.quantity, 0);

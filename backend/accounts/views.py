@@ -1,7 +1,4 @@
 # accounts/views.py
-import io
-import uuid
-
 from rest_framework import status, generics, permissions, filters
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -10,16 +7,15 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth import get_user_model, authenticate
 from django.conf import settings
-from django.core.files.base import ContentFile
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.contrib.auth.tokens import default_token_generator
-from PIL import Image
 from tatlight.emails import (
     send_welcome_email,
     send_verification_email,
     send_password_reset_email,
 )
+from tatlight.utils import process_image_upload
 from .serializers import (
     UserSerializer, AdminUserSerializer, RegisterSerializer, LoginSerializer,
     ChangePasswordSerializer, UpdateProfileSerializer,
@@ -29,40 +25,6 @@ from .serializers import (
 from .models import UserProfile
 
 User = get_user_model()
-
-
-def _process_image_upload(f):
-    """Valide le contenu réel de l'image et la ré-encode avec un nom sûr.
-
-    Empêche l'upload de fichiers piégés (HTML/JS déguisés en image) : seule
-    une vraie image JPEG/PNG/WEBP passe, ré-encodée par Pillow.
-    """
-    allowed_formats = {
-        'JPEG': 'jpg',
-        'PNG': 'png',
-        'WEBP': 'webp',
-    }
-    try:
-        image = Image.open(f)
-        image.verify()
-    except Exception:
-        return None
-    f.seek(0)
-    try:
-        image = Image.open(f)
-        fmt = image.format
-        if fmt not in allowed_formats:
-            return None
-        if fmt == 'JPEG' and image.mode not in ('RGB', 'L'):
-            image = image.convert('RGB')
-        buffer = io.BytesIO()
-        image.save(buffer, format=fmt)
-        return ContentFile(
-            buffer.getvalue(),
-            name=f'avatar_{uuid.uuid4().hex}.{allowed_formats[fmt]}',
-        )
-    except Exception:
-        return None
 
 
 class RegisterView(generics.CreateAPIView):
@@ -219,7 +181,7 @@ class UploadAvatarView(APIView):
             }, status=status.HTTP_400_BAD_REQUEST)
         
         # Valider que c'est une vraie image et ré-encoder avec un nom sûr
-        processed = _process_image_upload(avatar)
+        processed = process_image_upload(avatar)
         if processed is None:
             return Response({
                 'error': 'Fichier image invalide.'
@@ -324,35 +286,57 @@ def verify_email(request, uidb64, token):
     if not default_token_generator.check_token(user, token):
         return Response({'error': 'Token de vérification invalide ou expiré.'}, status=status.HTTP_400_BAD_REQUEST)
 
+    # Connexion automatique : le lien de vérification prouve la possession
+    # de l'adresse email, aucun mot de passe supplémentaire n'est requis.
+    refresh = RefreshToken.for_user(user)
+
     if user.is_verified:
-        return Response({'message': 'Email déjà vérifié.'}, status=status.HTTP_200_OK)
+        message = 'Email déjà vérifié.'
+    else:
+        user.is_verified = True
+        user.save(update_fields=['is_verified'])
 
-    user.is_verified = True
-    user.save(update_fields=['is_verified'])
+        # Email de bienvenue envoyé une seule fois, à l'activation du compte
+        if not user.welcome_email_sent and not user.is_staff and not user.is_superuser:
+            user.welcome_email_sent = True
+            user.save(update_fields=['welcome_email_sent'])
+            send_welcome_email(user)
 
-    return Response({'message': 'Email vérifié avec succès !'}, status=status.HTTP_200_OK)
-
-
-@api_view(['POST'])
-@permission_classes([permissions.AllowAny])
-def resend_verification_email(request):
-    """Renvoyer l'email de vérification"""
-    email = request.data.get('email', '').strip()
-    if not email:
-        return Response({'error': 'L\'adresse email est requise.'}, status=status.HTTP_400_BAD_REQUEST)
-
-    try:
-        user = User.objects.get(email__iexact=email)
-    except User.DoesNotExist:
-        user = None
-
-    # Message générique pour éviter l'énumération de comptes
-    if user is not None and not user.is_verified:
-        send_verification_email(user)
+        message = 'Email vérifié avec succès !'
 
     return Response({
-        'message': 'Si votre compte existe et n\'est pas vérifié, un email de vérification a été renvoyé.'
+        'message': message,
+        'user': UserSerializer(user).data,
+        'tokens': {
+            'refresh': str(refresh),
+            'access': str(refresh.access_token),
+        },
     }, status=status.HTTP_200_OK)
+
+
+class ResendVerificationView(APIView):
+    """Renvoyer l'email de vérification (throttlé anti-spam)"""
+
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = 'resend'
+
+    def post(self, request):
+        email = request.data.get('email', '').strip()
+        if not email:
+            return Response({'error': 'L\'adresse email est requise.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user = User.objects.get(email__iexact=email)
+        except User.DoesNotExist:
+            user = None
+
+        # Message générique pour éviter l'énumération de comptes
+        if user is not None and not user.is_verified:
+            send_verification_email(user)
+
+        return Response({
+            'message': 'Si votre compte existe et n\'est pas vérifié, un email de vérification a été renvoyé.'
+        }, status=status.HTTP_200_OK)
 
 
 class AdminUserListView(generics.ListAPIView):

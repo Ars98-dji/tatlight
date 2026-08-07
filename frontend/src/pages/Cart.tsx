@@ -52,8 +52,8 @@ export default function Cart() {
             <span className="text-xl font-bold text-gray-900">Total</span>
             <span className="text-3xl font-bold text-[#C9A227]">{totalPrice.toFixed(2)}€</span>
           </div>
-          <Link to={`/paiement/${items[0]?.slug || items[0]?.productId}`} className="w-full flex items-center justify-center gap-2 px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-bold hover:glow-gold transition-all">
-            Commander <ArrowRight className="w-4 h-4" />
+          <Link to="/paiement" className="w-full flex items-center justify-center gap-2 px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-bold hover:glow-gold transition-all">
+            Commander {items.length > 1 ? `(${items.length} articles)` : ''} <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </div>

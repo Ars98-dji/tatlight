@@ -3,9 +3,11 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.exceptions import PermissionDenied
-from django.db.models import Q, Count, Avg
+from django.db.models import Q, Count, Avg, Sum
 from django_filters.rest_framework import DjangoFilterBackend
 from .models import Category, Product, ProductReview, ProductImage
+from accounts.models import User
+from tatlight.utils import process_image_upload
 from .serializers import (
     CategorySerializer, ProductListSerializer, ProductDetailSerializer,
     ProductWriteSerializer, ProductReviewSerializer, ProductImageSerializer,
@@ -113,10 +115,22 @@ class ProductAdminListView(generics.ListCreateAPIView):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+        # Ré-encode les images AVANT de créer le produit (évite les orphelins)
+        image = serializer.validated_data.get('image')
+        if image:
+            processed = process_image_upload(image)
+            if processed is None:
+                return Response({'error': 'Fichier image invalide.'}, status=status.HTTP_400_BAD_REQUEST)
+            serializer.validated_data['image'] = processed
+
+        processed_gallery = self._process_gallery(request)
+        if processed_gallery is None:
+            return Response({'error': 'Fichier image invalide dans la galerie.'}, status=status.HTTP_400_BAD_REQUEST)
+
         product = serializer.save()
 
-        gallery_files = request.FILES.getlist('gallery')
-        for idx, img in enumerate(gallery_files):
+        for idx, img in enumerate(processed_gallery):
             ProductImage.objects.create(
                 product=product, image=img,
                 is_primary=False, order=idx
@@ -127,6 +141,17 @@ class ProductAdminListView(generics.ListCreateAPIView):
             status=status.HTTP_201_CREATED
         )
 
+    @staticmethod
+    def _process_gallery(request):
+        """Ré-encode les fichiers de la galerie ; None si un fichier est invalide."""
+        processed = []
+        for img in request.FILES.getlist('gallery'):
+            safe = process_image_upload(img)
+            if safe is None:
+                return None
+            processed.append(safe)
+        return processed
+
 
 class ProductAdminDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Product.objects.all().select_related('category')
@@ -135,16 +160,38 @@ class ProductAdminDetailView(generics.RetrieveUpdateDestroyAPIView):
     lookup_field = 'slug'
 
     def perform_update(self, serializer):
+        # Ré-encode l'image de couverture pour bloquer les fichiers piégés
+        image = serializer.validated_data.get('image')
+        if image:
+            processed = process_image_upload(image)
+            if processed is None:
+                raise PermissionDenied('Fichier image invalide.')
+            serializer.validated_data['image'] = processed
+
         product = serializer.save()
 
-        gallery_files = self.request.FILES.getlist('gallery')
-        if gallery_files:
+        processed_gallery = self._process_gallery(self.request)
+        if processed_gallery is None:
+            raise PermissionDenied('Fichier image invalide dans la galerie.')
+
+        if self.request.FILES.getlist('gallery'):
             ProductImage.objects.filter(product=product).delete()
-            for idx, img in enumerate(gallery_files):
+            for idx, img in enumerate(processed_gallery):
                 ProductImage.objects.create(
                     product=product, image=img,
                     is_primary=False, order=idx
                 )
+
+    @staticmethod
+    def _process_gallery(request):
+        """Ré-encode les fichiers de la galerie ; None si un fichier est invalide."""
+        processed = []
+        for img in request.FILES.getlist('gallery'):
+            safe = process_image_upload(img)
+            if safe is None:
+                return None
+            processed.append(safe)
+        return processed
 
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop('partial', False)
@@ -213,3 +260,38 @@ def search_products(request):
 
     serializer = ProductListSerializer(products, many=True)
     return Response({'results': serializer.data, 'count': len(serializer.data)})
+
+
+class HomeDataView(APIView):
+    """Données dynamiques de la page d'accueil :
+    témoignages (avis vérifiés) et statistiques réelles du catalogue.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        reviews = ProductReview.objects.filter(
+            rating__gte=4,
+            product__is_active=True,
+        ).exclude(comment='').select_related('user').order_by('-created_at')[:6]
+
+        testimonials = [{
+            'id': str(review.id),
+            'name': review.user.full_name or review.user.email.split('@')[0],
+            'role': review.product.category.name if review.product.category else 'Client Tatlight',
+            'content': review.comment,
+            'rating': review.rating,
+            'avatar': review.user.avatar.url if review.user.avatar else None,
+        } for review in reviews]
+
+        stats = {
+            'products': Product.objects.filter(is_active=True).count(),
+            'sales': Product.objects.filter(is_active=True).aggregate(
+                total=Sum('sales_count')
+            )['total'] or 0,
+            'members': User.objects.filter(is_active=True).count(),
+            'avg_rating': Product.objects.filter(
+                is_active=True, rating_count__gt=0
+            ).aggregate(avg=Avg('rating'))['avg'] or 0,
+        }
+
+        return Response({'testimonials': testimonials, 'stats': stats})

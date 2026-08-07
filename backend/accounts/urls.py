@@ -6,7 +6,7 @@ from .views import (
     RegisterView, LoginView, LogoutView,
     UserProfileView, UpdateProfileView, UploadAvatarView,
     ChangePasswordView, PasswordResetView, PasswordResetConfirmView,
-    verify_email, resend_verification_email, delete_account,
+    verify_email, ResendVerificationView, delete_account,
     AdminUserListView, AdminUserDetailView
 )
 
@@ -32,7 +32,7 @@ urlpatterns = [
     
     # Vérification d'email
     path('verify-email/<str:uidb64>/<str:token>/', verify_email, name='verify-email'),
-    path('resend-verification/', resend_verification_email, name='resend-verification'),
+    path('resend-verification/', ResendVerificationView.as_view(), name='resend-verification'),
     
     # Suppression de compte
     path('delete/', delete_account, name='delete-account'),

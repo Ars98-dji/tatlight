@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+
+# Ressources privées des clients
+Disallow: /profile/
+Disallow: /purchases/
+Disallow: /checkout/
+Disallow: /admin/
+Disallow: /api/
+Disallow: /media/products/files/
+
+Sitemap: https://www.votre-domaine.com/sitemap.xml

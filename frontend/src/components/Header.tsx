@@ -1,8 +1,9 @@
 import React, { useState } from "react"
 import { Link } from 'react-router-dom'
-import {Menu, X, Sparkles, User, ShoppingCart, LogOut} from 'lucide-react'
+import {Menu, X, User, ShoppingCart, LogOut} from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { useCart } from '../hooks/useCart'
+import Logo from './Logo'
 
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -14,15 +15,7 @@ export default function Header() {
       <div className="container mx-auto px-4 py-4">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 group">
-            <div className="relative">
-              <Sparkles className="w-8 h-8 text-[#C9A227] group-hover:glow-gold-strong transition-all" />
-              <div className="absolute inset-0 bg-[#C9A227]/20 blur-xl group-hover:blur-2xl transition-all"></div>
-            </div>
-            <span className="font-display text-2xl font-bold text-white group-hover:text-[#C9A227] transition-colors">
-              Tatlight
-            </span>
-          </Link>
+          <Logo />
 
           {/* Navigation Desktop */}
           <nav className="hidden md:flex items-center gap-8">

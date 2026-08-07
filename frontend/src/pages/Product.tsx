@@ -5,6 +5,7 @@ import {Star, Download, Gift, ShoppingCart, ArrowRight, Check, Users, TrendingUp
 import { productService } from '../services/api'
 import { useAuth } from '../hooks/useAuth'
 import { useCart } from '../hooks/useCart'
+import usePageTitle from '../hooks/usePageTitle'
 import toast from 'react-hot-toast'
 
 interface ProductData { id: string; category: any; type: string; title: string; slug: string; description: string; short_description: string; price: string; compare_price?: string; image?: string; file?: string; file_size: string; format: string; sales_count: number; rating: string; rating_count: number; is_featured: boolean; is_digital: boolean; features: string[]; feature_list: any[]; images: any[]; reviews: any[]; has_purchased?: boolean; created_at: string; }
@@ -22,6 +23,8 @@ export default function Product() {
   const { user } = useAuth()
   const isAuthenticated = !!user
   const { addItem } = useCart()
+
+  usePageTitle(product ? `${product.title} | Tatlight` : 'Produit | Tatlight')
 
   useEffect(() => {
     if (!slug) return
@@ -97,16 +100,16 @@ export default function Product() {
                 return (
                   <>
                     {currentSrc ? (
-                      <img src={currentSrc} alt={product.title} className="w-full h-full object-cover transition-opacity" key={currentSrc} />
+                      <img src={currentSrc} alt={product.title} loading="lazy" className="w-full h-full object-cover transition-opacity" key={currentSrc} />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center"><Sparkles className="w-16 h-16 text-[#C9A227]/30" /></div>
                     )}
                     {allImages.length > 1 && (
                       <>
-                        <button onClick={() => setActiveImageIndex(prev => (prev - 1 + allImages.length) % allImages.length)} className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 rounded-full flex items-center justify-center hover:bg-white transition-all shadow">
+                        <button onClick={() => setActiveImageIndex(prev => (prev - 1 + allImages.length) % allImages.length)} aria-label="Image précédente" className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 rounded-full flex items-center justify-center hover:bg-white transition-all shadow">
                           <ChevronLeft className="w-5 h-5 text-gray-700" />
                         </button>
-                        <button onClick={() => setActiveImageIndex(prev => (prev + 1) % allImages.length)} className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 rounded-full flex items-center justify-center hover:bg-white transition-all shadow">
+                        <button onClick={() => setActiveImageIndex(prev => (prev + 1) % allImages.length)} aria-label="Image suivante" className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/80 rounded-full flex items-center justify-center hover:bg-white transition-all shadow">
                           <ChevronRight className="w-5 h-5 text-gray-700" />
                         </button>
                       </>
@@ -128,8 +131,8 @@ export default function Product() {
             {allImages.length > 1 && (
               <div className="flex gap-3 overflow-x-auto pb-2">
                 {allImages.map((src, idx) => (
-                  <button key={idx} onClick={() => setActiveImageIndex(idx)} className={`flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${activeImageIndex === idx ? 'border-[#C9A227]' : 'border-transparent opacity-60 hover:opacity-100'}`}>
-                    <img src={src} alt="" className="w-full h-full object-cover" />
+                  <button key={idx} onClick={() => setActiveImageIndex(idx)} aria-label={`Afficher l'image ${idx + 1}`} className={`flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${activeImageIndex === idx ? 'border-[#C9A227]' : 'border-transparent opacity-60 hover:opacity-100'}`}>
+                    <img src={src} alt="" loading="lazy" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>
@@ -184,7 +187,11 @@ export default function Product() {
                 </div>
               </div>
               <div className="flex gap-3">
-                <Link to={isAuthenticated ? `/paiement/${product.slug}` : '/connexion'} className="flex-1 flex items-center justify-center gap-2 px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all group">
+                <Link
+                  to={isAuthenticated ? `/paiement/${product.slug}` : '/connexion'}
+                  state={isAuthenticated ? undefined : { from: `/paiement/${product.slug}` }}
+                  className="flex-1 flex items-center justify-center gap-2 px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all group"
+                >
                   <ShoppingCart className="w-5 h-5" /> Acheter <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </Link>
                 <button onClick={() => { addItem({ productId: product.id, slug: product.slug, title: product.title, price: product.price, image: product.image, quantity: 1 }); toast.success('Ajouté au panier !'); }} className="px-6 py-4 border-2 border-[#C9A227]/30 text-[#C9A227] rounded-full font-semibold hover:bg-[#C9A227]/10 transition-all whitespace-nowrap">
@@ -224,12 +231,12 @@ export default function Product() {
                   <h3 className="text-lg font-bold text-gray-900 mb-4">Donner votre avis</h3>
                   <div className="flex items-center gap-2 mb-4">
                     {[1, 2, 3, 4, 5].map(i => (
-                      <button key={i} onClick={() => setReviewRating(i)}>
+                      <button key={i} onClick={() => setReviewRating(i)} aria-label={`Noter ${i} étoiles sur 5`}>
                         <Star className={`w-6 h-6 ${i <= reviewRating ? 'fill-[#C9A227] text-[#C9A227]' : 'text-[#C9A227]/30'}`} />
                       </button>
                     ))}
                   </div>
-                  <textarea value={reviewComment} onChange={e => setReviewComment(e.target.value)} placeholder="Partagez votre expérience..." rows={3} className="w-full px-4 py-3 bg-gray-50 border border-[#C9A227]/30 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#C9A227] transition-colors mb-4" />
+                  <textarea value={reviewComment} onChange={e => setReviewComment(e.target.value)} placeholder="Partagez votre expérience..." rows={3} aria-label="Votre avis" className="w-full px-4 py-3 bg-gray-50 border border-[#C9A227]/30 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#C9A227] transition-colors mb-4" />
                   <button onClick={handleSubmitReview} disabled={submittingReview || !reviewComment.trim()} className="flex items-center gap-2 px-6 py-2 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all disabled:opacity-50">
                     <Send className="w-4 h-4" /> {submittingReview ? 'Envoi...' : 'Publier'}
                   </button>

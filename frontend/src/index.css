@@ -69,6 +69,14 @@
     box-shadow: 0 0 15px rgba(201, 162, 39, 0.15);
   }
 
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
   .eyebrow {
     font-family: 'Inter', sans-serif;
     font-size: 0.75rem;

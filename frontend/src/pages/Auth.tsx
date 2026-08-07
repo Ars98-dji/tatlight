@@ -83,7 +83,6 @@ export default function Auth() {
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<FormErrors>({})
   const [touched, setTouched] = useState<Partial<Record<keyof FormData, boolean>>>({})
-  const [resetSent, setResetSent] = useState(false)
   const [showVerify, setShowVerify] = useState(false)
   const [resending, setResending] = useState(false)
   const [rememberMe, setRememberMe] = useState(true)
@@ -108,7 +107,6 @@ export default function Auth() {
     setTouched({})
     setShowPassword(false)
     setShowConfirm(false)
-    setResetSent(false)
     setShowVerify(false)
   }
 
@@ -134,16 +132,13 @@ export default function Auth() {
 
     setLoading(true)
     try {
-      if (mode === 'reset') {
-        await authService.resetPassword(form.email)
-        setResetSent(true)
-        toast.success('Email de réinitialisation envoyé !')
-        return
-      }
       if (mode === 'connexion') {
         await login(form.email, form.password, rememberMe)
         toast.success('Connexion réussie !')
-        navigate('/espace-utilisateur')
+        const from = (location.state as any)?.from
+        if (from && typeof from === 'string') {
+          navigate(from, { replace: true })
+        }
       } else {
         await register({
           email: form.email,
@@ -221,18 +216,12 @@ export default function Auth() {
               <h1 className="font-display text-3xl md:text-4xl font-bold text-[#0D1B2A] mb-3">
                 Vérifiez votre <span className="text-[#C9A227] glow-gold">email</span>
               </h1>
-              <p className="text-gray-500 leading-relaxed mb-6">
+              <p className="text-gray-500 leading-relaxed mb-8">
                 Un email de confirmation a été envoyé à{' '}
                 <strong className="text-[#0D1B2A]">{form.email}</strong>.<br />
-                Cliquez sur le lien pour activer votre compte, puis connectez-vous.
+                Ouvrez-le et cliquez sur le lien pour activer votre compte.
               </p>
-              <button
-                onClick={() => { switchMode('connexion'); navigate('/login'); }}
-                className="w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all"
-              >
-                Aller à la connexion
-              </button>
-              <p className="text-sm text-gray-500 mt-4">
+              <p className="text-sm text-gray-500">
                 Vous n'avez rien reçu ?{' '}
                 <button
                   type="button"

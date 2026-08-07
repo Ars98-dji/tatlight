@@ -56,25 +56,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const login = async (email: string, password: string, remember?: boolean) => {
-    try {
-      const data = await authService.login(email, password, remember);
-      setUser(data.user);
-      if (data.user.is_staff || data.user.is_superuser) {
-        navigate('/admin');
-      } else {
-        navigate('/espace-utilisateur');
-      }
-    } catch (error: any) {
-      throw new Error(error.response?.data?.error || 'Erreur de connexion');
+    const data = await authService.login(email, password, remember);
+    setUser(data.user);
+    if (data.user.is_staff || data.user.is_superuser) {
+      navigate('/admin');
+    } else {
+      navigate('/espace-utilisateur');
     }
   };
 
   const register = async (data: any) => {
-    try {
-      await authService.register(data);
-    } catch (error: any) {
-      throw new Error(error.response?.data?.error || 'Erreur d\'inscription');
-    }
+    await authService.register(data);
   };
 
   const logout = async () => {
@@ -87,21 +79,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const updateProfile = async (data: any) => {
-    try {
-      const response = await authService.updateProfile(data);
-      setUser(response.user);
-    } catch (error: any) {
-      throw new Error(error.response?.data?.error || 'Erreur de mise à jour du profil');
-    }
+    const response = await authService.updateProfile(data);
+    setUser(response.user);
   };
 
   const uploadAvatar = async (file: File) => {
-    try {
-      const response = await authService.uploadAvatar(file);
-      setUser(response.user);
-    } catch (error: any) {
-      throw new Error(error.response?.data?.error || 'Erreur de téléchargement de l\'avatar');
-    }
+    const response = await authService.uploadAvatar(file);
+    setUser(response.user);
   };
 
   const refreshUser = async () => {

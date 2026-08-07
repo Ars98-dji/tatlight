@@ -1,0 +1,30 @@
+# Tatlight — service systemd pour gunicorn
+# À installer :
+#   sudo cp deploy/gunicorn.service /etc/systemd/system/tatlight.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now tatlight
+# Vérifier : sudo systemctl status tatlight
+
+[Unit]
+Description=Tatlight Gunicorn server
+After=network.target postgresql.service
+
+[Service]
+Type=notify
+# Adaptez le chemin si le projet n'est pas dans ce dossier
+WorkingDirectory=/home/tatchegnon/tatlight/backend
+User=tatchegnon
+Group=www-data
+RuntimeDirectory=tatlight
+# Environnement : pointe vers le fichier .env
+EnvironmentFile=/home/tatchegnon/tatlight/backend/.env
+ExecStart=/home/tatchegnon/tatlight/backend/venv/bin/gunicorn tatlight.wsgi:application \
+    --bind 127.0.0.1:8000 \
+    --workers 3 \
+    --timeout 120 \
+    --access-logfile /var/log/tatlight/access.log \
+    --error-logfile /var/log/tatlight/error.log
+ExecReload=/bin/kill -s HUP $MAINPID
+
+[Install]
+WantedBy=multi-user.target

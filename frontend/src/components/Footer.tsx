@@ -1,7 +1,8 @@
 
 import { Link } from 'react-router-dom'
-import {Sparkles, Mail} from 'lucide-react'
+import { Mail } from 'lucide-react'
 import { FaWhatsapp, FaTiktok, FaInstagram } from 'react-icons/fa6'
+import Logo from './Logo'
 
 export default function Footer() {
   return (
@@ -10,9 +11,8 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
           {/* Logo & Description */}
           <div className="md:col-span-1">
-            <div className="flex items-center gap-2 mb-4">
-              <Sparkles className="w-6 h-6 text-[#C9A227]" />
-              <span className="font-display text-xl font-bold text-white">Tatlight</span>
+            <div className="flex items-center mb-4">
+              <Logo size={40} wordmarkClassName="font-display text-xl font-bold text-white" />
             </div>
             <p className="text-white/60 text-sm leading-relaxed">
               Illuminez votre parcours avec des contenus digitaux d'exception. Chaque produit est une porte vers l'excellence.

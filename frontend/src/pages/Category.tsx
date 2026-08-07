@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react"
 import { useParams, Link } from 'react-router-dom'
 import {Filter, Grid, List, Star, TrendingUp, ArrowRight, Search} from 'lucide-react'
 import { productService } from '../services/api'
+import usePageTitle from '../hooks/usePageTitle'
 
 interface Product { id: string; title: string; slug: string; short_description: string; price: string; image?: string; sales_count: number; rating: string; rating_count: number; }
 
@@ -18,6 +19,8 @@ export default function Category() {
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const pageSize = 12
+
+  usePageTitle(`${categoryTitles[categorySlug] ?? 'Contenus'} | Tatlight`)
 
   const loadProducts = (currentPage: number) => {
     setLoading(true)
@@ -107,7 +110,7 @@ export default function Category() {
                 <Link key={product.id} to={`/produit/${product.slug}`} className={`group bg-gradient-to-br from-[#C9A227]/5 to-transparent border border-[#C9A227]/20 rounded-2xl overflow-hidden hover:border-[#C9A227]/50 transition-all hover:glow-gold-subtle ${viewMode === 'list' ? 'flex gap-6' : ''}`}>
                   <div className={`relative ${viewMode === 'list' ? 'w-64 flex-shrink-0' : 'aspect-[4/3]'} overflow-hidden bg-[#C9A227]/5`}>
                     {product.image ? (
-                      <img src={product.image} alt={product.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      <img loading="lazy" src={product.image} alt={product.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center"><TrendingUp className="w-8 h-8 text-[#C9A227]/30" /></div>
                     )}

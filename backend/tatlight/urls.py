@@ -4,10 +4,15 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.http import JsonResponse
+
+from .views import sitemap
+from products.views import HomeDataView
 from django.utils import timezone
 from rest_framework import permissions
 from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
+
+from .views import sitemap
 
 # Configuration de la documentation API (Swagger)
 # Réservée aux staff en production pour ne pas exposer la surface API
@@ -39,18 +44,22 @@ urlpatterns = [
     path('api/redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
     
     # Health Check
-    path('api/health/', lambda r: JsonResponse({
-        'status': 'ok',
+    path('api/health/', lambda r: JsonResponse({        'status': 'ok',
         'version': '1.0.0',
         'environment': 'development' if settings.DEBUG else 'production',
         'timestamp': timezone.now().isoformat(),
     }), name='health-check'),
     
     # API Endpoints
+    path('api/home/', HomeDataView.as_view(), name='home-data'),
     path('api/auth/', include('accounts.urls', namespace='accounts')),
     path('api/products/', include('products.urls', namespace='products')),
     path('api/orders/', include('orders.urls', namespace='orders')),
     path('api/loyalty/', include('loyalty.urls', namespace='loyalty')),
+    path('api/newsletter/', include('newsletter.urls', namespace='newsletter')),
+
+    # Sitemap (robots.txt y pointe)
+    path('sitemap.xml', sitemap, name='sitemap'),
 ]
 
 # Servir les fichiers média en développement

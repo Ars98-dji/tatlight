@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { authService } from '../services/api'
+import Logo from '../components/Logo'
 import toast from 'react-hot-toast'
 
 type Status = 'loading' | 'success' | 'already' | 'error'
@@ -16,6 +17,7 @@ export default function VerifyEmail() {
   const [resendEmail, setResendEmail] = useState('')
   const [resending, setResending] = useState(false)
   const [resent, setResent] = useState(false)
+  const [authenticated, setAuthenticated] = useState(false)
 
   async function handleResend(e: React.FormEvent) {
     e.preventDefault()
@@ -50,6 +52,7 @@ export default function VerifyEmail() {
           setStatus('success')
         }
         setMessage(msg)
+        setAuthenticated(!!data.tokens)
       } catch (error: any) {
         if (!mounted) return
         setStatus('error')
@@ -62,19 +65,20 @@ export default function VerifyEmail() {
   }, [uid, token])
 
   useEffect(() => {
-    if (status !== 'success') return
+    if (status !== 'success' && status !== 'already') return
+    const target = authenticated ? '/espace-utilisateur' : '/login'
     const interval = setInterval(() => {
       setCountdown(prev => {
         if (prev <= 1) {
           clearInterval(interval)
-          navigate('/login', { replace: true })
+          navigate(target, { replace: true })
           return 0
         }
         return prev - 1
       })
     }, 1000)
     return () => clearInterval(interval)
-  }, [status, navigate])
+  }, [status, authenticated, navigate])
 
   return (
     <div className="min-h-screen flex items-center justify-center py-20 px-4 relative overflow-hidden bg-[#FBF7EF]">
@@ -87,8 +91,8 @@ export default function VerifyEmail() {
       <div className="max-w-md w-full relative">
         <div className="bg-white rounded-3xl p-10 shadow-xl border border-[#C9A227]/20 animate-fade-in">
           <div className="text-center">
-            <div className="w-10 h-10 mx-auto mb-8 flex items-center justify-center">
-              <span className="text-2xl font-black tracking-widest text-[#0D1B2A]">TAT<span className="text-[#C9A227]">LIGHT</span></span>
+            <div className="flex justify-center mb-8">
+              <Logo size={44} withWordmark={false} />
             </div>
 
             <div
@@ -127,12 +131,14 @@ export default function VerifyEmail() {
               <>
                 <h1 className="text-2xl font-bold text-[#0D1B2A] mb-2">Adresse email vérifiée</h1>
                 <p className="text-gray-500 mb-2">Votre compte Tatlight est maintenant pleinement actif.</p>
-                <p className="text-sm text-gray-400 mb-8">Redirection vers la connexion dans {countdown} s…</p>
+                <p className="text-sm text-gray-400 mb-8">
+                  {authenticated ? `Redirection vers votre espace dans ${countdown} s…` : `Redirection vers la connexion dans ${countdown} s…`}
+                </p>
                 <Link
-                  to="/login"
+                  to={authenticated ? '/espace-utilisateur' : '/login'}
                   className="inline-block w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all"
                 >
-                  Se connecter maintenant
+                  {authenticated ? 'Accéder à mon espace' : 'Se connecter maintenant'}
                 </Link>
                 <p className="mt-6 text-xs text-gray-400">
                   🔒 Votre email est vérifié. Seul le propriétaire du compte peut accéder à cette confirmation.
@@ -143,12 +149,15 @@ export default function VerifyEmail() {
             {status === 'already' && (
               <>
                 <h1 className="text-2xl font-bold text-[#0D1B2A] mb-2">Email déjà vérifié</h1>
-                <p className="text-gray-500 mb-8">Votre adresse était déjà confirmée. Vous pouvez vous connecter.</p>
+                <p className="text-gray-500 mb-2">Votre adresse était déjà confirmée.</p>
+                <p className="text-sm text-gray-400 mb-8">
+                  {authenticated ? `Redirection vers votre espace dans ${countdown} s…` : `Redirection vers la connexion dans ${countdown} s…`}
+                </p>
                 <Link
-                  to="/login"
+                  to={authenticated ? '/espace-utilisateur' : '/login'}
                   className="inline-block w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all"
                 >
-                  Se connecter
+                  {authenticated ? 'Accéder à mon espace' : 'Se connecter'}
                 </Link>
               </>
             )}
@@ -163,7 +172,7 @@ export default function VerifyEmail() {
                       Un nouvel email de vérification a été envoyé. Cliquez sur le lien qu'il contient pour activer votre compte.
                     </div>
                     <Link
-                      to="/connexion"
+                      to="/login"
                       className="inline-block w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all"
                     >
                       Se connecter
