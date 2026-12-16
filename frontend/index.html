@@ -5,33 +5,30 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <!--
-      À FAIRE AVANT LA MISE EN LIGNE : remplacer https://tatlight.com par le domaine réel
-      (frontend sur Netlify → domaine ou sous-domaine netlify.app), sinon le canonical,
-      les balises OG et le sitemap resteront faux.
-    -->
+    <!-- Domaine public : à changer ici (et dans public/robots.txt) en cas de nom de domaine propre. -->
     <title>Tatlight - Plateforme Premium de Contenus Digitaux</title>
-    <meta name="description" content="Tatlight - Votre plateforme de contenus digitaux premium : ebooks, instrumentales, templates et formations de qualité." />
+    <meta name="description" content="Tatlight - Votre plateforme de contenus digitaux premium : ebooks, templates et formations, payables par Mobile Money ou carte et téléchargeables dès le paiement." />
     <meta name="theme-color" content="#0D1B2A" />
     <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://tatlight.com/" />
+    <meta name="author" content="Arsène Djivoedo" />
+    <link rel="canonical" href="https://tatlight.pythonanywhere.com/" />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Tatlight" />
     <meta property="og:title" content="Tatlight - Plateforme Premium de Contenus Digitaux" />
-    <meta property="og:description" content="Ebooks, instrumentales, templates et formations de qualité pour les créateurs." />
-    <meta property="og:url" content="https://tatlight.com/" />
+    <meta property="og:description" content="Ebooks, templates et formations, payables par Mobile Money ou carte." />
+    <meta property="og:url" content="https://tatlight.pythonanywhere.com/" />
     <meta property="og:locale" content="fr_FR" />
-    <meta property="og:image" content="https://tatlight.com/logo.png" />
+    <meta property="og:image" content="https://tatlight.pythonanywhere.com/logo.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Tatlight - Plateforme Premium de Contenus Digitaux" />
-    <meta name="twitter:description" content="Ebooks, instrumentales, templates et formations de qualité pour les créateurs." />
-    <meta name="twitter:image" content="https://tatlight.com/logo.png" />
+    <meta name="twitter:description" content="Ebooks, templates et formations, payables par Mobile Money ou carte." />
+    <meta name="twitter:image" content="https://tatlight.pythonanywhere.com/logo.png" />
 
     <!-- Données structurées (SEO) -->
     <script type="application/ld+json">
@@ -39,12 +36,13 @@
       "@context": "https://schema.org",
       "@type": "WebSite",
       "name": "Tatlight",
-      "url": "https://tatlight.com/",
-      "description": "Plateforme premium de contenus digitaux : ebooks, instrumentales, templates et formations.",
-      "inLanguage": "fr",
+      "url": "https://tatlight.pythonanywhere.com/",
+      "description": "Plateforme de contenus digitaux : ebooks, templates et formations.",
+      "inLanguage": ["fr", "en"],
+      "creator": { "@type": "Person", "name": "Arsène Djivoedo", "jobTitle": "Développeur web full-stack", "url": "https://arsenedjivoedo.vercel.app" },
       "potentialAction": {
         "@type": "SearchAction",
-        "target": "https://tatlight.com/categorie/tous?q={search_term_string}",
+        "target": "https://tatlight.pythonanywhere.com/categorie/tous?q={search_term_string}",
         "query-input": "required name=search_term_string"
       }
     }
@@ -54,8 +52,8 @@
       "@context": "https://schema.org",
       "@type": "Organization",
       "name": "Tatlight",
-      "url": "https://tatlight.com/",
-      "logo": "https://tatlight.com/logo.png",
+      "url": "https://tatlight.pythonanywhere.com/",
+      "logo": "https://tatlight.pythonanywhere.com/logo.png",
       "sameAs": []
     }
     </script>

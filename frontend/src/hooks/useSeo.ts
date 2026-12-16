@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
-export const SITE_URL = 'https://tatlight.com'
+// Public address of the site: VITE_SITE_URL if set, otherwise the address it is served from.
+export const SITE_URL = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, '')
 export const SITE_NAME = 'Tatlight'
 export const DEFAULT_DESCRIPTION =
   'Tatlight - Votre plateforme de contenus digitaux premium : ebooks, templates et formations de qualité.'

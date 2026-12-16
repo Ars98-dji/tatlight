@@ -7,6 +7,7 @@ import { CartProvider } from './hooks/CartProvider'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import Home from '@/pages/Home'
+import MadeByBanner from './components/MadeByBanner'
 
 const Category = lazy(() => import('@/pages/Category'))
 const Product = lazy(() => import('@/pages/Product'))
@@ -113,6 +114,7 @@ function App() {
             {/* 404 plein écran : aucun header/footer */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <MadeByBanner siteName="TatLight" hideOn={/^\/paiement/} />
         </div>
         </CartProvider>
       </AuthProvider>
