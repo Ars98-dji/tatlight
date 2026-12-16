@@ -224,6 +224,26 @@ DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@tatlight.com'
 # Frontend URL
 FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:5173')
 
+# Transactional e-mail through Brevo's HTTP API (free hosts often block SMTP).
+# EMAIL_BACKEND=tatlight.mail.BrevoEmailBackend and BREVO_API_KEY=xkeysib-...
+BREVO_API_KEY = config('BREVO_API_KEY', default='')
+
+# Django admin lives at a private address in production (e.g. ADMIN_URL=gestion-7f3k/).
+ADMIN_URL = config('ADMIN_URL', default='admin/')
+
+# Failed logins allowed per e-mail before a temporary lock.
+LOGIN_MAX_ATTEMPTS = 5
+LOGIN_LOCK_SECONDS = 15 * 60
+
+# File cache: shared by every web worker, so login locks and API throttles hold
+# across processes (the default in-memory cache is per process).
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': config('CACHE_DIR', default=str(BASE_DIR / '.cache')),
+    }
+}
+
 # === Sécurité de production ===
 # Ces options ne s'activent que lorsque DEBUG=False (voir .env).
 if not DEBUG:
@@ -245,11 +265,12 @@ if 'test' in _sys.argv:
     MEDIA_ROOT = _tempfile.mkdtemp(prefix='tatlight-media-')
     PRIVATE_MEDIA_ROOT = _tempfile.mkdtemp(prefix='tatlight-private-')
     PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']  # speed only
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 
 # Public demo accounts (shown on the login page). They are read-only where it
 # matters (no password/e-mail change, back office cannot write) and their data
 # is restored at most once a day, the first time someone logs in with them.
-DEMO_ENABLED = config('DEMO_ENABLED', default=True, cast=bool)
+DEMO_ENABLED = config('DEMO_ENABLED', default=False, cast=bool)
 DEMO_CLIENT_EMAIL = 'client@demo.tatlight.app'
 DEMO_ADMIN_EMAIL = 'admin@demo.tatlight.app'
 DEMO_PASSWORD = 'demo2026'

@@ -7,6 +7,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth import get_user_model, authenticate
 from django.conf import settings
+from django.core.cache import cache
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.contrib.auth.tokens import default_token_generator
@@ -64,10 +65,20 @@ class LoginView(APIView):
         
         email = serializer.validated_data['email']
         password = serializer.validated_data['password']
-        
-        user = authenticate(request, email=email, password=password)
-        
+
+        # Locks one e-mail after repeated failures (the view is also throttled per IP).
+        lock_key = f"login-fails:{email.strip().lower()}"
+        if cache.get(lock_key, 0) >= settings.LOGIN_MAX_ATTEMPTS:
+            return Response({
+                'error': 'Trop d’essais pour ce compte. Réessayez dans 15 minutes ou réinitialisez votre mot de passe.'
+            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
+        # E-mail addresses are case-insensitive for people: match the stored spelling.
+        known = User.objects.filter(email__iexact=email.strip()).values_list('email', flat=True).first()
+        user = authenticate(request, email=known or email, password=password)
+
         if user is None:
+            cache.set(lock_key, cache.get(lock_key, 0) + 1, settings.LOGIN_LOCK_SECONDS)
             return Response({
                 'error': 'Identifiants incorrects. Vérifiez votre email et votre mot de passe.'
             }, status=status.HTTP_401_UNAUTHORIZED)
@@ -82,6 +93,8 @@ class LoginView(APIView):
                 'error': 'Votre email n\'a pas encore été vérifié. Cliquez sur le lien reçu dans votre boîte mail pour activer votre compte.'
             }, status=status.HTTP_403_FORBIDDEN)
         
+        cache.delete(lock_key)
+
         if is_demo(user):
             reset_if_stale()
 

@@ -28,3 +28,4 @@ backend/private_media/
 # Généré (collectstatic, Vite)
 backend/staticfiles/
 *.timestamp-*.mjs
+backend/.cache/

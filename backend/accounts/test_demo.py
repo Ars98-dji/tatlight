@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.test import override_settings
 from django.core import mail
 from rest_framework.test import APITestCase
 
@@ -7,6 +8,7 @@ from orders.models import Order
 from products.models import Product
 
 
+@override_settings(DEMO_ENABLED=True)  # off by default: the live site has no public accounts
 class DemoAccountTests(APITestCase):
     @classmethod
     def setUpTestData(cls):

@@ -24,11 +24,6 @@ export default {
       sent: 'E-mail envoyé', sentTitle: 'E-mail envoyé', sentText: 'Si un compte existe avec cette adresse, vous allez recevoir un lien de réinitialisation.',
       back: 'Retour à la connexion', submit: 'Envoyer le lien',
     },
-    demo: {
-      title: 'Essayer la démo', text: 'Comptes publics, données de test remises à zéro chaque jour. Le paiement passe par le bac à sable FedaPay : aucun débit réel.',
-      client: 'Compte client', clientHint: 'Achats, téléchargements, fidélité',
-      admin: 'Compte administrateur', adminHint: 'Back-office en lecture seule',
-    },
   },
   en: {
     eyebrow: 'Your Tatlight account', welcome: 'Welcome to', subtitle: 'Log in to find your purchases and your account.',
@@ -54,11 +49,6 @@ export default {
       eyebrow: 'Account recovery', title: 'Forgot your password?', subtitle: 'Get a link to choose a new password.',
       sent: 'Email sent', sentTitle: 'Email sent', sentText: 'If an account exists for this address, you will receive a reset link.',
       back: 'Back to log in', submit: 'Send the link',
-    },
-    demo: {
-      title: 'Try the demo', text: 'Public accounts with test data, reset every day. Payments go through the FedaPay sandbox: nothing is charged.',
-      client: 'Customer account', clientHint: 'Purchases, downloads, loyalty',
-      admin: 'Admin account', adminHint: 'Read-only back office',
     },
   },
 }

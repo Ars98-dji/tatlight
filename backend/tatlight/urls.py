@@ -1,4 +1,6 @@
 # URLs.py 
+import re
+
 from django.contrib import admin
 from django.urls import path, include, re_path
 from django.conf import settings
@@ -37,11 +39,12 @@ schema_view = get_schema_view(
 
 urlpatterns = [
     # Admin
-    path('admin/', admin.site.urls),
+    path(settings.ADMIN_URL, admin.site.urls),
     
     # API Documentation
     path('api/docs/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
     path('api/redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
+    
     
     # Health Check
     path('api/health/', lambda r: JsonResponse({        'status': 'ok',
@@ -70,7 +73,7 @@ if settings.DEBUG:
 
 # React app: every other URL is handled by the client-side router.
 urlpatterns += [
-    re_path(r'^(?!api/|admin/|media/|static/|sitemap\.xml).*$', spa, name='spa'),
+    re_path(r'^(?!api/|' + re.escape(settings.ADMIN_URL) + r'|media/|static/|sitemap\.xml).*$', spa, name='spa'),
 ]
 
 # Configuration du site admin

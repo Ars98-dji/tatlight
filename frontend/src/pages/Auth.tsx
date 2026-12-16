@@ -7,13 +7,6 @@ import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 
-// Public demo accounts (also listed in the README). Data is restored daily.
-const DEMO_ACCOUNTS = [
-  { key: 'client', email: 'client@demo.tatlight.app' },
-  { key: 'admin', email: 'admin@demo.tatlight.app' },
-] as const
-const DEMO_PASSWORD = 'demo2026'
-
 type Mode = 'connexion' | 'inscription' | 'reset'
 
 interface FormData {
@@ -444,25 +437,6 @@ export default function Auth() {
             </button>
           </form>
 
-          {mode === 'connexion' && (
-            <div className="mt-6 p-4 rounded-2xl border border-dashed border-[#C9A227]/50 bg-[#C9A227]/5">
-              <p className="text-sm font-semibold text-gray-900 mb-1">{t('auth.demo.title')}</p>
-              <p className="text-xs text-gray-500 mb-3">{t('auth.demo.text')}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {DEMO_ACCOUNTS.map((account) => (
-                  <button
-                    key={account.key}
-                    type="button"
-                    onClick={() => setForm(prev => ({ ...prev, email: account.email, password: DEMO_PASSWORD }))}
-                    className="px-3 py-2 rounded-xl border border-[#C9A227]/40 bg-white text-sm text-left hover:border-[#C9A227] transition-colors"
-                  >
-                    <span className="block font-semibold text-gray-900">{t(`auth.demo.${account.key}`)}</span>
-                    <span className="block text-xs text-gray-500">{t(`auth.demo.${account.key}Hint`)}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

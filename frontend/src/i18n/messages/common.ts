@@ -20,7 +20,6 @@ export default {
     types: { ebook: 'Ebook', template: 'Template', formation: 'Formation' },
     language: 'Langue',
     switchTo: 'Switch to English',
-    demoBanner: 'Site de démonstration : produits et paiements de test, aucun débit réel.',
   },
   en: {
     error: 'Something went wrong',
@@ -43,6 +42,5 @@ export default {
     types: { ebook: 'E-book', template: 'Template', formation: 'Course' },
     language: 'Language',
     switchTo: 'Passer en français',
-    demoBanner: 'Demo site: test products and payments, no real charge.',
   },
 }
