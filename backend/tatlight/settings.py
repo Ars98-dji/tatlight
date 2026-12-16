@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'orders',
     'loyalty',
     'newsletter',
+    'contact',
 ]
 
 MIDDLEWARE = [
@@ -55,6 +56,7 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'tatlight.middleware.ApiLocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -83,7 +85,8 @@ TEMPLATES = [
 WSGI_APPLICATION = 'tatlight.wsgi.application'
 
 # Database
-# SQLite par défaut (dev). En production, définir DATABASE_URL=postgres://...
+# SQLite par défaut (suffit pour la démo, y compris sur PythonAnywhere).
+# Sinon DATABASE_URL=mysql://user:mdp@hote/base ou postgres://...
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -91,9 +94,11 @@ DATABASES = {
     }
 }
 
-if config('DATABASE_URL', default='').startswith('postgres'):
+if config('DATABASE_URL', default=''):
     import dj_database_url
-    DATABASES['default'] = dj_database_url.config(default=config('DATABASE_URL'))
+    DATABASES['default'] = dj_database_url.parse(config('DATABASE_URL'), conn_max_age=280)
+    if DATABASES['default']['ENGINE'].endswith('mysql'):
+        DATABASES['default'].setdefault('OPTIONS', {})['charset'] = 'utf8mb4'
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -104,8 +109,10 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # Internationalization
-LANGUAGE_CODE = 'fr-fr'
-TIME_ZONE = 'Europe/Paris'
+LANGUAGE_CODE = 'fr'
+LANGUAGES = [('fr', 'Français'), ('en', 'English')]
+TIME_ZONE = 'Africa/Porto-Novo'
+LOCALE_PATHS = [BASE_DIR / 'locale']
 USE_I18N = True
 USE_TZ = True
 
@@ -121,9 +128,18 @@ STORAGES = {
     },
 }
 
+# Built React app (frontend/dist). When present, Django serves it on the same
+# domain as the API: one deployment, no CORS, works on PythonAnywhere's free plan.
+FRONTEND_DIST = Path(config('FRONTEND_DIST', default=str(BASE_DIR.parent / 'frontend' / 'dist')))
+if FRONTEND_DIST.is_dir():
+    WHITENOISE_ROOT = FRONTEND_DIST  # /assets/*, /images/*, robots.txt, favicon…
+
 # Media files
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+# Paid product files: never served publicly, only streamed to buyers.
+PRIVATE_MEDIA_ROOT = config('PRIVATE_MEDIA_ROOT', default=os.path.join(BASE_DIR, 'private_media'))
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -154,6 +170,7 @@ REST_FRAMEWORK = {
         'register': '5/hour',
         'resend': '5/hour',
         'newsletter': '5/hour',
+        'contact': '10/hour',
         'coupon': '30/hour',
         'payment': '10/min',
     },
@@ -177,24 +194,22 @@ SIMPLE_JWT = {
 }
 
 # CORS Settings
-CORS_ALLOWED_ORIGINS = config('CORS_ALLOWED_ORIGINS', default='http://localhost:5173').split(',')
+CORS_ALLOWED_ORIGINS = config(
+    'CORS_ALLOWED_ORIGINS',
+    default='http://localhost:5173,http://127.0.0.1:5173',
+).split(',')
 CORS_ALLOW_CREDENTIALS = True
 
-# Stripe Settings
-STRIPE_PUBLIC_KEY = config('STRIPE_PUBLIC_KEY', default='')
-STRIPE_SECRET_KEY = config('STRIPE_SECRET_KEY', default='')
-STRIPE_WEBHOOK_SECRET = config('STRIPE_WEBHOOK_SECRET', default='')
-
-# Flutterwave Settings
-FLUTTERWAVE_PUBLIC_KEY = config('FLUTTERWAVE_PUBLIC_KEY', default='')
-FLUTTERWAVE_SECRET_KEY = config('FLUTTERWAVE_SECRET_KEY', default='')
-FLUTTERWAVE_ENCRYPTION_KEY = config('FLUTTERWAVE_ENCRYPTION_KEY', default='')
-FLUTTERWAVE_WEBHOOK_SECRET = config('FLUTTERWAVE_WEBHOOK_SECRET', default='')
-
-# FedaPay Settings
+# FedaPay Settings (paiement mobile money + carte)
 FEDAPAY_API_KEY = config('FEDAPAY_API_KEY', default='')
 FEDAPAY_ENVIRONMENT = config('FEDAPAY_ENVIRONMENT', default='sandbox')
 FEDAPAY_WEBHOOK_SECRET = config('FEDAPAY_WEBHOOK_SECRET', default='')
+
+# Notification admin à chaque commande payée (séparés par des virgules)
+ADMIN_NOTIFICATION_EMAILS = config(
+    'ADMIN_NOTIFICATION_EMAILS',
+    default='contact@tatlight.com',
+).split(',')
 
 # Email Settings
 EMAIL_BACKEND = config('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
@@ -223,3 +238,18 @@ if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = 'same-origin'
     X_FRAME_OPTIONS = 'DENY'
+# Tests write uploads to a throwaway folder instead of the real media folders.
+import sys as _sys
+if 'test' in _sys.argv:
+    import tempfile as _tempfile
+    MEDIA_ROOT = _tempfile.mkdtemp(prefix='tatlight-media-')
+    PRIVATE_MEDIA_ROOT = _tempfile.mkdtemp(prefix='tatlight-private-')
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']  # speed only
+
+# Public demo accounts (shown on the login page). They are read-only where it
+# matters (no password/e-mail change, back office cannot write) and their data
+# is restored at most once a day, the first time someone logs in with them.
+DEMO_ENABLED = config('DEMO_ENABLED', default=True, cast=bool)
+DEMO_CLIENT_EMAIL = 'client@demo.tatlight.app'
+DEMO_ADMIN_EMAIL = 'admin@demo.tatlight.app'
+DEMO_PASSWORD = 'demo2026'

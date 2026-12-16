@@ -2,8 +2,17 @@ import React, { useState, useRef } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { Eye, EyeOff, ArrowLeft } from 'lucide-react'
-import { authService } from '../services/api'
+import { authService, getApiError } from '../services/api'
 import toast from 'react-hot-toast'
+import { useTranslation } from 'react-i18next'
+import i18n from '../i18n'
+
+// Public demo accounts (also listed in the README). Data is restored daily.
+const DEMO_ACCOUNTS = [
+  { key: 'client', email: 'client@demo.tatlight.app' },
+  { key: 'admin', email: 'admin@demo.tatlight.app' },
+] as const
+const DEMO_PASSWORD = 'demo2026'
 
 type Mode = 'connexion' | 'inscription' | 'reset'
 
@@ -31,22 +40,22 @@ function validate(form: FormData, mode: Mode): FormErrors {
   const errors: FormErrors = {}
 
   if (mode === 'reset') {
-    if (!form.email) errors.email = 'L\'email est requis'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'Email invalide'
+    if (!form.email) errors.email = i18n.t('auth.errors.emailRequired')
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = i18n.t('auth.errors.emailInvalid')
     return errors
   }
 
-  if (!form.email) errors.email = 'L\'email est requis'
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'Email invalide'
+  if (!form.email) errors.email = i18n.t('auth.errors.emailRequired')
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = i18n.t('auth.errors.emailInvalid')
 
-  if (!form.password) errors.password = 'Le mot de passe est requis'
-  else if (form.password.length < 8) errors.password = '8 caractères minimum'
+  if (!form.password) errors.password = i18n.t('auth.errors.passwordRequired')
+  else if (form.password.length < 8) errors.password = i18n.t('auth.errors.passwordShort')
 
   if (mode === 'inscription') {
-    if (!form.firstName.trim()) errors.firstName = 'Le prénom est requis'
-    if (!form.passwordConfirm) errors.passwordConfirm = 'Confirmation requise'
-    else if (form.password !== form.passwordConfirm) errors.passwordConfirm = 'Les mots de passe ne correspondent pas'
-    if (!form.terms) errors.terms = 'Vous devez accepter les conditions d\'utilisation'
+    if (!form.firstName.trim()) errors.firstName = i18n.t('auth.errors.firstNameRequired')
+    if (!form.passwordConfirm) errors.passwordConfirm = i18n.t('auth.errors.confirmRequired')
+    else if (form.password !== form.passwordConfirm) errors.passwordConfirm = i18n.t('auth.errors.mismatch')
+    if (!form.terms) errors.terms = i18n.t('auth.errors.termsRequired')
   }
 
   return errors
@@ -59,9 +68,10 @@ function passwordStrength(password: string): { score: number; label: string; col
   if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score++
   if (/\d/.test(password)) score++
   if (/[^A-Za-z0-9]/.test(password)) score++
-  const labels = ['Très faible', 'Faible', 'Moyen', 'Bon', 'Excellent']
+  const labels = i18n.t('auth.strength', { returnObjects: true }) as string[]
   const colors = ['#EF4444', '#F97316', '#C9A227', '#84CC16', '#22C55E']
-  return { score, label: labels[score], color: colors[score] }
+  const i = Math.min(score, labels.length - 1)
+  return { score, label: labels[i], color: colors[i] }
 }
 
 function InputField({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
@@ -76,6 +86,7 @@ function InputField({ label, error, children }: { label: string; error?: string;
 
 export default function Auth() {
   const location = useLocation()
+  const { t } = useTranslation()
   const [mode, setMode] = useState<Mode>(location.pathname === '/register' ? 'inscription' : 'connexion')
   const [form, setForm] = useState<FormData>(initialForm)
   const [showPassword, setShowPassword] = useState(false)
@@ -114,9 +125,9 @@ export default function Auth() {
     setResending(true)
     try {
       await authService.resendVerification(form.email)
-      toast.success('Email de vérification renvoyé !')
-    } catch (error: any) {
-      toast.error(error.response?.data?.error || 'Erreur lors de l\'envoi de l\'email')
+      toast.success(t('auth.resent'))
+    } catch (error: unknown) {
+      toast.error(getApiError(error, t('auth.sendError')))
     } finally {
       setResending(false)
     }
@@ -134,8 +145,8 @@ export default function Auth() {
     try {
       if (mode === 'connexion') {
         await login(form.email, form.password, rememberMe)
-        toast.success('Connexion réussie !')
-        const from = (location.state as any)?.from
+        toast.success(t('auth.loggedIn'))
+        const from = (location.state as { from?: string } | null)?.from
         if (from && typeof from === 'string') {
           navigate(from, { replace: true })
         }
@@ -148,17 +159,10 @@ export default function Auth() {
           last_name: form.lastName.trim(),
         })
         setShowVerify(true)
-        toast.success('Inscription réussie ! Vérifiez votre email pour activer votre compte.')
+        toast.success(t('auth.registered'))
       }
-    } catch (error: any) {
-      const data = error.response?.data
-      let msg = 'Une erreur est survenue'
-      if (typeof data === 'string') msg = data
-      else if (data?.error) msg = data.error
-      else if (data?.detail) msg = data.detail
-      else if (data && typeof data === 'object') msg = Object.values(data).flat().join('. ')
-      else if (error.message) msg = error.message
-      toast.error(msg)
+    } catch (error: unknown) {
+      toast.error(getApiError(error))
     } finally {
       setLoading(false)
     }
@@ -178,11 +182,11 @@ export default function Auth() {
         </div>
         <div className="max-w-md w-full relative">
           <div className="text-center mb-8">
-            <p className="eyebrow block mb-3">Récupération de compte</p>
+            <p className="eyebrow block mb-3">{t('auth.reset.eyebrow')}</p>
             <h1 className="font-display text-4xl font-bold text-[#0D1B2A] mb-2">
-              Mot de passe <span className="text-[#C9A227] glow-gold">oublié</span>
+              {t('auth.reset.title')}
             </h1>
-            <p className="text-gray-500">Recevez un lien pour réinitialiser votre mot de passe</p>
+            <p className="text-gray-500">{t('auth.reset.subtitle')}</p>
           </div>
           <div className="bg-white rounded-3xl p-8 md:p-10 shadow-xl border border-[#C9A227]/20">
             <ResetPassword onBack={() => switchMode('connexion')} />
@@ -212,24 +216,24 @@ export default function Auth() {
                   </svg>
                 </div>
               </div>
-              <p className="eyebrow block mb-3">Inscription</p>
+              <p className="eyebrow block mb-3">{t('auth.register')}</p>
               <h1 className="font-display text-3xl md:text-4xl font-bold text-[#0D1B2A] mb-3">
-                Vérifiez votre <span className="text-[#C9A227] glow-gold">email</span>
+                {t('auth.verify.title')}
               </h1>
               <p className="text-gray-500 leading-relaxed mb-8">
-                Un email de confirmation a été envoyé à{' '}
+                {t('auth.verify.sentTo')}{' '}
                 <strong className="text-[#0D1B2A]">{form.email}</strong>.<br />
-                Ouvrez-le et cliquez sur le lien pour activer votre compte.
+                {t('auth.verify.open')}
               </p>
               <p className="text-sm text-gray-500">
-                Vous n'avez rien reçu ?{' '}
+                {t('auth.verify.nothing')}{' '}
                 <button
                   type="button"
                   onClick={handleResend}
                   disabled={resending}
                   className="text-[#C9A227] font-semibold hover:underline disabled:opacity-50"
                 >
-                  {resending ? 'Envoi…' : "Renvoyer l'email"}
+                  {resending ? t('auth.sending') : t('auth.verify.resend')}
                 </button>
               </p>
             </div>
@@ -257,11 +261,11 @@ export default function Auth() {
               </svg>
             </div>
           </div>
-          <p className="eyebrow block mb-3">Votre portail vers l'excellence</p>
+          <p className="eyebrow block mb-3">{t('auth.eyebrow')}</p>
           <h1 className="font-display text-4xl font-bold text-[#0D1B2A] mb-2">
-            Bienvenue sur <span className="text-[#C9A227] glow-gold">Tatlight</span>
+            {t('auth.welcome')} <span className="text-[#C9A227] glow-gold">Tatlight</span>
           </h1>
-          <p className="text-gray-500">Connectez-vous pour retrouver vos contenus et votre espace</p>
+          <p className="text-gray-500">{t('auth.subtitle')}</p>
         </div>
 
         <div className="bg-white rounded-3xl p-8 md:p-10 shadow-xl border border-[#C9A227]/20">
@@ -274,7 +278,7 @@ export default function Auth() {
                   mode === m ? 'bg-[#C9A227] text-[#0D1B2A] shadow-sm' : 'text-gray-500 hover:text-gray-900'
                 }`}
               >
-                {m === 'connexion' ? 'Connexion' : 'Inscription'}
+                {m === 'connexion' ? t('auth.login') : t('auth.register')}
               </button>
             ))}
           </div>
@@ -282,7 +286,7 @@ export default function Auth() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'inscription' && (
               <div className="flex gap-3">
-                <InputField label="Nom">
+                <InputField label={t('auth.lastName')}>
                   <input
                     type="text"
                     value={form.lastName}
@@ -292,7 +296,7 @@ export default function Auth() {
                     disabled={loading}
                   />
                 </InputField>
-                <InputField label="Prénom" error={touched.firstName ? errors.firstName : undefined}>
+                <InputField label={t('auth.firstName')} error={touched.firstName ? errors.firstName : undefined}>
                   <input
                     type="text"
                     value={form.firstName}
@@ -305,20 +309,20 @@ export default function Auth() {
               </div>
             )}
 
-            <InputField label="Adresse email" error={touched.email ? errors.email : undefined}>
+            <InputField label={t('auth.email')} error={touched.email ? errors.email : undefined}>
               <input
                 ref={emailRef}
                 type="email"
                 value={form.email}
                 onChange={e => updateField('email', e.target.value)}
                 className={errors.email && touched.email ? inputErrorClass : inputClass}
-                placeholder="vous@exemple.com"
+                placeholder={t('auth.emailPlaceholder')}
                 disabled={loading}
                 autoComplete="email"
               />
             </InputField>
 
-            <InputField label="Mot de passe" error={touched.password ? errors.password : undefined}>
+            <InputField label={t('auth.password')} error={touched.password ? errors.password : undefined}>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -332,6 +336,7 @@ export default function Auth() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? t('auth.hide') : t('auth.show')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
                   tabIndex={-1}
                 >
@@ -361,7 +366,7 @@ export default function Auth() {
             </InputField>
 
             {mode === 'inscription' && (
-              <InputField label="Confirmer le mot de passe" error={touched.passwordConfirm ? errors.passwordConfirm : undefined}>
+              <InputField label={t('auth.confirm')} error={touched.passwordConfirm ? errors.passwordConfirm : undefined}>
                 <div className="relative">
                   <input
                     type={showConfirm ? 'text' : 'password'}
@@ -375,6 +380,7 @@ export default function Auth() {
                   <button
                     type="button"
                     onClick={() => setShowConfirm(!showConfirm)}
+                    aria-label={showConfirm ? t('auth.hide') : t('auth.show')}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
                     tabIndex={-1}
                   >
@@ -393,10 +399,10 @@ export default function Auth() {
                     onChange={e => setRememberMe(e.target.checked)}
                     className="w-4 h-4 accent-[#C9A227]"
                   />
-                  <span className="text-sm text-gray-600">Se souvenir de moi</span>
+                  <span className="text-sm text-gray-600">{t('auth.remember')}</span>
                 </label>
                 <button type="button" onClick={() => switchMode('reset')} className="text-sm text-[#C9A227] hover:underline">
-                  Mot de passe oublié ?
+                  {t('auth.forgot')}
                 </button>
               </div>
             )}
@@ -411,11 +417,11 @@ export default function Auth() {
                     className="w-4 h-4 mt-0.5 accent-[#C9A227]"
                   />
                   <span className="text-sm text-gray-600 leading-relaxed">
-                    J'accepte les{' '}
+                    {t('auth.terms.before')}{' '}
                     <Link to="/conditions" className="text-[#C9A227] font-semibold hover:underline">
-                      conditions générales
+                      {t('auth.terms.link')}
                     </Link>{' '}
-                    d'utilisation et de vente de Tatlight
+                    {t('auth.terms.after')}
                   </span>
                 </label>
                 {errors.terms && <p className="text-red-500 text-xs mt-1 ml-7">{errors.terms}</p>}
@@ -430,13 +436,33 @@ export default function Auth() {
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
                   <svg className="animate-spin w-5 h-5" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
-                  {mode === 'connexion' ? 'Connexion...' : 'Inscription...'}
+                  {mode === 'connexion' ? t('auth.loggingIn') : t('auth.registering')}
                 </span>
               ) : (
-                mode === 'connexion' ? 'Se connecter' : "S'inscrire"
+                mode === 'connexion' ? t('auth.submitLogin') : t('auth.submitRegister')
               )}
             </button>
           </form>
+
+          {mode === 'connexion' && (
+            <div className="mt-6 p-4 rounded-2xl border border-dashed border-[#C9A227]/50 bg-[#C9A227]/5">
+              <p className="text-sm font-semibold text-gray-900 mb-1">{t('auth.demo.title')}</p>
+              <p className="text-xs text-gray-500 mb-3">{t('auth.demo.text')}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {DEMO_ACCOUNTS.map((account) => (
+                  <button
+                    key={account.key}
+                    type="button"
+                    onClick={() => setForm(prev => ({ ...prev, email: account.email, password: DEMO_PASSWORD }))}
+                    className="px-3 py-2 rounded-xl border border-[#C9A227]/40 bg-white text-sm text-left hover:border-[#C9A227] transition-colors"
+                  >
+                    <span className="block font-semibold text-gray-900">{t(`auth.demo.${account.key}`)}</span>
+                    <span className="block text-xs text-gray-500">{t(`auth.demo.${account.key}Hint`)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -444,6 +470,7 @@ export default function Auth() {
 }
 
 function ResetPassword({ onBack }: { onBack: () => void }) {
+  const { t } = useTranslation()
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
@@ -454,9 +481,9 @@ function ResetPassword({ onBack }: { onBack: () => void }) {
     try {
       await authService.resetPassword(email)
       setSent(true)
-      toast.success('Email de réinitialisation envoyé !')
+      toast.success(t('auth.reset.sent'))
     } catch {
-      toast.error('Erreur lors de l\'envoi de l\'email')
+      toast.error(t('auth.sendError'))
     } finally {
       setLoading(false)
     }
@@ -468,23 +495,23 @@ function ResetPassword({ onBack }: { onBack: () => void }) {
         <div className="w-16 h-16 bg-[#C9A227]/20 rounded-full flex items-center justify-center mx-auto mb-4">
           <svg className="w-8 h-8 text-[#C9A227]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
         </div>
-        <h2 className="text-xl font-bold text-gray-900 mb-2">Email envoyé !</h2>
-        <p className="text-gray-500 mb-6">Si un compte existe avec cette adresse, vous recevrez un lien de réinitialisation.</p>
-        <button onClick={onBack} className="text-[#C9A227] font-semibold hover:underline">Retour à la connexion</button>
+        <h2 className="text-xl font-bold text-gray-900 mb-2">{t('auth.reset.sentTitle')}</h2>
+        <p className="text-gray-500 mb-6">{t('auth.reset.sentText')}</p>
+        <button onClick={onBack} className="text-[#C9A227] font-semibold hover:underline">{t('auth.reset.back')}</button>
       </div>
     )
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <InputField label="Adresse email">
-        <input type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full px-4 py-3 bg-white border border-[#0D1B2A]/15 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#C9A227] focus:ring-2 focus:ring-[#C9A227]/20 transition-all" placeholder="vous@exemple.com" required />
+      <InputField label={t('auth.email')}>
+        <input type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full px-4 py-3 bg-white border border-[#0D1B2A]/15 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#C9A227] focus:ring-2 focus:ring-[#C9A227]/20 transition-all" placeholder={t('auth.emailPlaceholder')} required />
       </InputField>
       <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all disabled:opacity-50">
-        {loading ? 'Envoi...' : 'Envoyer le lien'}
+        {loading ? t('auth.sending') : t('auth.reset.submit')}
       </button>
       <button type="button" onClick={onBack} className="w-full flex items-center justify-center gap-2 text-gray-500 hover:text-gray-900 transition-colors">
-        <ArrowLeft className="w-4 h-4" /> Retour à la connexion
+        <ArrowLeft className="w-4 h-4" /> {t('auth.reset.back')}
       </button>
     </form>
   )

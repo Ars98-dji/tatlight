@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom'
 import { Mail } from 'lucide-react'
 import { FaWhatsapp, FaTiktok, FaInstagram } from 'react-icons/fa6'
 import Logo from './Logo'
+import { useTranslation } from 'react-i18next'
 
 export default function Footer() {
+  const { t } = useTranslation()
   return (
     <footer className="bg-[#0D1B2A] border-t border-[#C9A227]/20">
       <div className="container mx-auto px-4 py-12">
@@ -15,33 +17,33 @@ export default function Footer() {
               <Logo size={40} wordmarkClassName="font-display text-xl font-bold text-white" />
             </div>
             <p className="text-white/60 text-sm leading-relaxed">
-              Illuminez votre parcours avec des contenus digitaux d'exception. Chaque produit est une porte vers l'excellence.
+              {t('footer.tagline')}
             </p>
           </div>
 
           {/* Navigation */}
           <div>
-            <h3 className="text-[#C9A227] font-semibold mb-4">Navigation</h3>
+            <h3 className="text-[#C9A227] font-semibold mb-4">{t('footer.navigation')}</h3>
             <div className="flex flex-col gap-2">
               <Link to="/" className="text-white/60 hover:text-[#C9A227] transition-colors text-sm">
-                Accueil
+                {t('nav.home')}
               </Link>
               <Link to="/categorie/ebooks" className="text-white/60 hover:text-[#C9A227] transition-colors text-sm">
-                Ebooks
+                {t('nav.ebooks')}
               </Link>
              
               <Link to="/categorie/templates" className="text-white/60 hover:text-[#C9A227] transition-colors text-sm">
-                Templates
+                {t('nav.templates')}
               </Link>
               <Link to="/categorie/formations" className="text-white/60 hover:text-[#C9A227] transition-colors text-sm">
-                Formations
+                {t('nav.formations')}
               </Link>
             </div>
           </div>
 
           {/* Réseaux sociaux */}
           <div>
-            <h3 className="text-[#C9A227] font-semibold mb-4">Réseaux</h3>
+            <h3 className="text-[#C9A227] font-semibold mb-4">{t('footer.social')}</h3>
             <div className="flex flex-col gap-3">
               <a href="https://wa.me/22943448619" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white/60 hover:text-[#25D366] transition-colors text-sm">
                 <FaWhatsapp className="w-4 h-4" />
@@ -60,16 +62,16 @@ export default function Footer() {
 
           {/* Légal */}
           <div>
-            <h3 className="text-[#C9A227] font-semibold mb-4">Légal</h3>
+            <h3 className="text-[#C9A227] font-semibold mb-4">{t('footer.legal')}</h3>
             <div className="flex flex-col gap-2">
               <Link to="/confidentialite" className="text-white/60 hover:text-[#C9A227] transition-colors text-sm">
-                Politique de confidentialité
+                {t('footer.privacy')}
               </Link>
               <Link to="/conditions" className="text-white/60 hover:text-[#C9A227] transition-colors text-sm">
-                Termes et conditions
+                {t('footer.terms')}
               </Link>
               <Link to="/securite" className="text-white/60 hover:text-[#C9A227] transition-colors text-sm">
-                Sécurité
+                {t('footer.security')}
               </Link>
             </div>
           </div>
@@ -83,8 +85,8 @@ export default function Footer() {
                 contact@tatlight.com
               </a>
               <p className="text-white/60 text-sm">
-                Du lundi au vendredi<br />
-                9h00 - 18h00
+                {t('footer.hours')}<br />
+                9:00 – 18:00 (GMT+1)
               </p>
             </div>
           </div>
@@ -93,10 +95,10 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="mt-12 pt-8 border-t border-[#C9A227]/20 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-white/40 text-sm">
-            © 2026 Tatlight. Tous droits réservés.
+            {t('footer.rights', { year: new Date().getFullYear() })}
           </p>
           <p className="flex items-center gap-2 text-white/40 text-sm">
-            Réalisé par Arsène DJIVOEDO
+            {t('footer.madeBy')}
           </p>
         </div>
       </div>

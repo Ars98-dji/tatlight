@@ -3,11 +3,15 @@ from django.utils.text import slugify
 from django.core.validators import MinValueValidator, MaxValueValidator
 import uuid
 
+from .storage import private_storage
+
 
 class Category(models.Model):
     name = models.CharField(max_length=200, verbose_name='Nom')
+    name_en = models.CharField(max_length=200, blank=True, verbose_name='Nom (anglais)')
     slug = models.SlugField(max_length=250, unique=True, verbose_name='Slug')
     description = models.TextField(blank=True, verbose_name='Description')
+    description_en = models.TextField(blank=True, verbose_name='Description (anglais)')
     image = models.ImageField(
         upload_to='categories/%Y/%m/',
         blank=True, null=True,
@@ -56,6 +60,11 @@ class Product(models.Model):
         max_length=500, blank=True,
         verbose_name='Description courte'
     )
+    # English versions, optional: the API falls back to French when empty.
+    title_en = models.CharField(max_length=300, blank=True, verbose_name='Titre (anglais)')
+    short_description_en = models.CharField(max_length=500, blank=True, verbose_name='Description courte (anglais)')
+    description_en = models.TextField(blank=True, verbose_name='Description complète (anglais)')
+    features_en = models.JSONField(default=list, blank=True, verbose_name='Caractéristiques (anglais)')
     price = models.DecimalField(
         max_digits=10, decimal_places=2,
         validators=[MinValueValidator(0)],
@@ -74,6 +83,7 @@ class Product(models.Model):
     )
     file = models.FileField(
         upload_to='products/files/%Y/%m/',
+        storage=private_storage,
         blank=True, null=True,
         verbose_name='Fichier du produit'
     )
@@ -169,6 +179,7 @@ class ProductFeature(models.Model):
         related_name='feature_list', verbose_name='Produit'
     )
     text = models.CharField(max_length=300, verbose_name='Texte')
+    text_en = models.CharField(max_length=300, blank=True, verbose_name='Texte (anglais)')
     order = models.PositiveIntegerField(default=0, verbose_name='Ordre')
 
     class Meta:

@@ -86,6 +86,8 @@ class ProductReviewListView(generics.ListCreateAPIView):
             status='completed'
         ).exists():
             raise PermissionDenied("Vous devez acheter ce produit avant de laisser un avis.")
+        if ProductReview.objects.filter(product=product, user=self.request.user).exists():
+            raise PermissionDenied("Vous avez déjà laissé un avis sur ce produit.")
         serializer.save(user=self.request.user, product=product)
 
 
@@ -262,6 +264,15 @@ def search_products(request):
     return Response({'results': serializer.data, 'count': len(serializer.data)})
 
 
+def _category_label(category):
+    from django.utils.translation import get_language
+    if category is None:
+        return 'Tatlight'
+    if (get_language() or 'fr').startswith('en') and category.name_en:
+        return category.name_en
+    return category.name
+
+
 class HomeDataView(APIView):
     """Données dynamiques de la page d'accueil :
     témoignages (avis vérifiés) et statistiques réelles du catalogue.
@@ -277,7 +288,7 @@ class HomeDataView(APIView):
         testimonials = [{
             'id': str(review.id),
             'name': review.user.full_name or review.user.email.split('@')[0],
-            'role': review.product.category.name if review.product.category else 'Client Tatlight',
+            'role': _category_label(review.product.category),
             'content': review.comment,
             'rating': review.rating,
             'avatar': review.user.avatar.url if review.user.avatar else None,

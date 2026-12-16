@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
@@ -131,3 +132,124 @@ class ProductDownloadTests(APITestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response['Content-Disposition'].split(';')[0], 'attachment')
+
+    def test_library_title_follows_language(self):
+        self.product.title_en = 'Paid Ebook'
+        self.product.save(update_fields=['title_en'])
+        self.client.force_authenticate(user=self.buyer)
+        url = reverse('orders:user-purchases')
+        titles = lambda locale: [p['product_title'] for p in self.client.get(url, HTTP_X_LOCALE=locale).data['purchases']]
+        self.assertEqual(titles('en'), ['Paid Ebook'])
+        self.assertEqual(titles('fr'), ['Ebook Payant'])
+
+
+class AdminOrderManagementTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            email='admin@tatlight.com', password='StrongPass123!', is_staff=True, is_superuser=True
+        )
+        self.user = User.objects.create_user(
+            email='client@tatlight.com', password='StrongPass123!', is_verified=True
+        )
+        self.category = Category.objects.create(name='Ebooks', slug='ebooks')
+        self.product = Product.objects.create(
+            category=self.category,
+            type='ebook',
+            title='Guide Admin',
+            slug='guide-admin',
+            description='Contenu.',
+            price='20.00',
+        )
+        self.order = Order.objects.create(user=self.user, total_amount='20.00')
+        OrderItem.objects.create(
+            order=self.order,
+            product=self.product,
+            product_title=self.product.title,
+            product_price=self.product.price,
+            quantity=1,
+        )
+
+    def test_admin_can_retrieve_order_detail(self):
+        self.client.force_authenticate(user=self.admin)
+        url = reverse('orders:admin-order-detail', args=[self.order.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['order_number'], self.order.order_number)
+        self.assertEqual(len(response.data['items']), 1)
+
+    def test_admin_can_update_order_status_to_completed(self):
+        self.client.force_authenticate(user=self.admin)
+        url = reverse('orders:admin-order-detail', args=[self.order.pk])
+        response = self.client.patch(url, {'status': 'completed'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, 'completed')
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.sales_count, 1)
+
+    def test_admin_update_requires_staff(self):
+        self.client.force_authenticate(user=self.user)
+        url = reverse('orders:admin-order-detail', args=[self.order.pk])
+        response = self.client.patch(url, {'status': 'completed'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class FedaPayInitializeTests(APITestCase):
+    """Régression : l'init FedaPay exige un email et refuse les modes inconnus."""
+
+    def setUp(self):
+        self.category = Category.objects.create(name='Ebooks', slug='ebooks')
+        self.product = Product.objects.create(
+            category=self.category,
+            type='ebook',
+            title='Guide FedaPay',
+            slug='guide-fedapay',
+            description='Contenu.',
+            price='20.00',
+        )
+        self.user = User.objects.create_user(
+            email='payer@tatlight.com', password='StrongPass123!', is_verified=True
+        )
+        self.url = reverse('orders:fedapay-initialize')
+
+    def _payload(self, **overrides):
+        payload = {
+            'items': [{'product': str(self.product.pk), 'quantity': 1}],
+            'payment_mode': 'mtn_open',
+            'billing_email': 'guest@example.com',
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_guest_without_email_rejected_without_creating_order(self):
+        before = Order.objects.count()
+        response = self.client.post(self.url, self._payload(billing_email=''), format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('email', response.data['error'].lower())
+        self.assertEqual(Order.objects.count(), before)
+
+    def test_authenticated_user_falls_back_to_profile_email(self):
+        self.client.force_authenticate(user=self.user)
+        with patch('orders.fedapay.create_transaction') as mock_create:
+            mock_create.return_value = (201, {'id': 1, 'payment_url': 'https://pay.example/x'})
+            response = self.client.post(self.url, self._payload(billing_email=''), format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        _, kwargs = mock_create.call_args
+        self.assertEqual(kwargs['customer_email'], self.user.email)
+        self.assertEqual(kwargs['mode'], 'mtn_open')
+
+    def test_invalid_mode_rejected_without_creating_order(self):
+        before = Order.objects.count()
+        response = self.client.post(self.url, self._payload(payment_mode='hacker'), format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Order.objects.count(), before)
+
+    def test_guest_with_email_initializes_payment(self):
+        with patch('orders.fedapay.create_transaction') as mock_create:
+            mock_create.return_value = (201, {'id': 42, 'payment_url': 'https://pay.example/42'})
+            response = self.client.post(self.url, self._payload(), format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['transaction_id'], 42)
+        order = Order.objects.get(order_number=response.data['order']['order_number'])
+        self.assertEqual(order.billing_email, 'guest@example.com')
+        self.assertEqual(order.payment_method, 'fedapay')

@@ -2,6 +2,13 @@ from rest_framework import serializers
 from .models import NewsletterSubscriber
 
 
+class NewsletterSubscriberSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NewsletterSubscriber
+        fields = ['id', 'email', 'is_active', 'created_at']
+        read_only_fields = ['email', 'created_at']
+
+
 class NewsletterSubscribeSerializer(serializers.Serializer):
     email = serializers.EmailField()
 

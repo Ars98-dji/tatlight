@@ -1,10 +1,41 @@
 // src/services/api.ts
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
+import i18n from '../i18n';
 
-// En production, définir VITE_API_URL (ex: https://api.domaine.com/api)
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api'
+// Par défaut l'API est sur le même domaine que le site (Django sert le front). VITE_API_URL permet de pointer ailleurs.
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
 
 const REMEMBER_KEY = 'remember_me'
+
+export type Payload = object | FormData
+
+// Forme des erreurs DRF renvoyées par l'API
+export interface ApiErrorData {
+  detail?: string
+  error?: string
+  message?: string
+  status?: string
+  non_field_errors?: string[]
+  [key: string]: unknown
+}
+
+// Extrait un message d'erreur lisible depuis une erreur d'API
+export function getApiError(e: unknown, fallback = i18n.t('common.error')): string {
+  if (e && typeof e === 'object' && 'response' in e) {
+    const data = (e as AxiosError<ApiErrorData>).response?.data
+    if (typeof data?.detail === 'string' && data.detail) return data.detail
+    if (typeof data?.error === 'string' && data.error) return data.error
+    if (typeof data?.message === 'string' && data.message) return data.message
+    if (data?.non_field_errors?.length) return String(data.non_field_errors[0])
+    if (data && typeof data === 'object') {
+      const parts = Object.values(data).flat().filter(Boolean)
+      if (parts.length) return parts.join('. ')
+    }
+  }
+  if (e instanceof Error && e.message) return e.message
+  return fallback
+}
+
 
 // Stockage des tokens : localStorage si "Se souvenir de moi", sinon sessionStorage
 export const tokenStorage = {
@@ -33,6 +64,8 @@ const api = axios.create({
 // Intercepteur pour ajouter le token JWT aux requêtes
 api.interceptors.request.use(
   (config) => {
+    // The API answers in the visitor's language (messages and catalogue).
+    config.headers['X-Locale'] = i18n.language === 'en' ? 'en' : 'fr';
     const token = tokenStorage.get('access_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -142,7 +175,7 @@ export const authService = {
   },
 
   // Mettre à jour le profil
-  updateProfile: async (data: any) => {
+  updateProfile: async (data: Record<string, unknown>) => {
     const response = await api.patch('/auth/profile/update/', data);
     return response.data;
   },
@@ -167,6 +200,12 @@ export const authService = {
     new_password_confirm: string;
   }) => {
     const response = await api.post('/auth/password/change/', data);
+    return response.data;
+  },
+
+  // Changer l'adresse email (confirmation par lien envoyé à la nouvelle adresse)
+  changeEmail: async (data: { email: string; password: string }) => {
+    const response = await api.post('/auth/email/change/', data);
     return response.data;
   },
 
@@ -251,11 +290,6 @@ export const productService = {
     return response.data;
   },
 
-  getProductReviews: async (productId: string) => {
-    const response = await api.get(`/products/${productId}/reviews/`);
-    return response.data;
-  },
-
   createReview: async (productId: string, data: { rating: number; comment: string }) => {
     const response = await api.post(`/products/${productId}/reviews/`, data);
     return response.data;
@@ -267,12 +301,12 @@ export const productService = {
     return response.data;
   },
 
-  adminCreateProduct: async (data: any) => {
+  adminCreateProduct: async (data: Payload) => {
     const response = await api.post('/products/admin/products/', data)
     return response.data;
   },
 
-  adminUpdateProduct: async (slug: string, data: any) => {
+  adminUpdateProduct: async (slug: string, data: Payload) => {
     const response = await api.patch(`/products/admin/products/${slug}/`, data)
     return response.data;
   },
@@ -301,13 +335,13 @@ export const productService = {
     return response.data;
   },
 
-  adminCreateCategory: async (data: any) => {
+  adminCreateCategory: async (data: Payload) => {
     const response = await api.post('/products/admin/categories/', data);
     return response.data;
   },
 
-  adminUpdateCategory: async (slug: string, data: any) => {
-    const response = await api.patch(`/products/admin/categories/${slug}/`, data);
+  adminUpdateCategory: async (id: number, data: Payload) => {
+    const response = await api.patch(`/products/admin/categories/${id}/`, data);
     return response.data;
   },
 
@@ -340,31 +374,6 @@ export const orderService = {
     return response.data;
   },
 
-  createOrder: async (data: {
-    items: Array<{ product: string; quantity: number }>;
-    billing_name?: string;
-    billing_email?: string;
-    billing_address?: string;
-    coupon_code?: string;
-    payment_method?: string;
-  }) => {
-    const response = await api.post('/orders/create/', data);
-    return response.data;
-  },
-
-  confirmPayment: async (paymentIntentId: string) => {
-    const response = await api.post('/orders/confirm-payment/', { payment_intent_id: paymentIntentId });
-    return response.data;
-  },
-
-  guestCheckout: async (data: {
-    email: string;
-    items: Array<{ product_id: string; quantity: number }>;
-  }) => {
-    const response = await api.post('/orders/guest-checkout/', data);
-    return response.data;
-  },
-
   getPurchases: async () => {
     const response = await api.get('/orders/purchases/');
     return response.data;
@@ -388,12 +397,12 @@ export const orderService = {
     return response.data;
   },
 
-  createCoupon: async (data: any) => {
+  createCoupon: async (data: Payload) => {
     const response = await api.post('/orders/coupons/', data);
     return response.data;
   },
 
-  updateCoupon: async (id: string, data: any) => {
+  updateCoupon: async (id: string, data: Payload) => {
     const response = await api.patch(`/orders/coupons/${id}/`, data);
     return response.data;
   },
@@ -408,12 +417,24 @@ export const orderService = {
     return response.data;
   },
 
+  adminGetOrder: async (id: string) => {
+    const response = await api.get(`/orders/admin/orders/${id}/`);
+    return response.data;
+  },
+
+  adminUpdateOrder: async (id: string, data: Payload) => {
+    const response = await api.patch(`/orders/admin/orders/${id}/`, data);
+    return response.data;
+  },
+
   fedapayInitialize: async (data: {
     items: Array<{ product: string; quantity: number }>;
     billing_name?: string;
     billing_email?: string;
     billing_address?: string;
+    billing_phone?: string;
     coupon_code?: string;
+    payment_mode?: string;
   }) => {
     const response = await api.post('/orders/fedapay/initialize/', { ...data, payment_method: 'fedapay' });
     return response.data;
@@ -439,6 +460,26 @@ export const homeService = {
 export const newsletterService = {
   subscribe: async (email: string) => {
     const response = await api.post('/newsletter/subscribe/', { email });
+    return response.data;
+  },
+
+  adminGetSubscribers: async () => {
+    const response = await api.get('/newsletter/admin/subscribers/');
+    return response.data;
+  },
+
+  adminUpdateSubscriber: async (id: number, data: Payload) => {
+    const response = await api.patch(`/newsletter/admin/subscribers/${id}/`, data);
+    return response.data;
+  },
+
+  adminDeleteSubscriber: async (id: number) => {
+    const response = await api.delete(`/newsletter/admin/subscribers/${id}/`);
+    return response.data;
+  },
+
+  adminExportSubscribers: async () => {
+    const response = await api.get('/newsletter/admin/subscribers/export/', { responseType: 'blob' });
     return response.data;
   },
 };
@@ -470,6 +511,67 @@ export const loyaltyService = {
     const response = await api.post('/loyalty/redeem/', { reward_id: rewardId });
     return response.data;
   },
+
+  adminGetRewards: async () => {
+    const response = await api.get('/loyalty/admin/rewards/');
+    return response.data;
+  },
+
+  adminCreateReward: async (data: Payload) => {
+    const response = await api.post('/loyalty/admin/rewards/', data);
+    return response.data;
+  },
+
+  adminUpdateReward: async (id: number, data: Payload) => {
+    const response = await api.patch(`/loyalty/admin/rewards/${id}/`, data);
+    return response.data;
+  },
+
+  adminDeleteReward: async (id: number) => {
+    const response = await api.delete(`/loyalty/admin/rewards/${id}/`);
+    return response.data;
+  },
+
+  adminGetTransactions: async () => {
+    const response = await api.get('/loyalty/admin/transactions/');
+    return response.data;
+  },
+
+  adminGetRedemptions: async () => {
+    const response = await api.get('/loyalty/admin/redemptions/');
+    return response.data;
+  },
+};
+
+// === CONTACT ===
+
+export interface ContactMessage {
+  id: number; first_name: string; last_name: string; contact: string;
+  subject: string; message: string; is_read: boolean; created_at: string;
+}
+
+export const contactService = {
+  sendMessage: async (data: {
+    first_name: string; last_name: string; contact: string; subject: string; message: string;
+  }) => {
+    const response = await api.post('/contact/', data);
+    return response.data;
+  },
+
+  adminGetMessages: async () => {
+    const response = await api.get('/contact/admin/messages/');
+    return response.data;
+  },
+
+  adminUpdateMessage: async (id: number, data: Payload) => {
+    const response = await api.patch(`/contact/admin/messages/${id}/`, data);
+    return response.data;
+  },
+
+  adminDeleteMessage: async (id: number) => {
+    const response = await api.delete(`/contact/admin/messages/${id}/`);
+    return response.data;
+  },
 };
 
 // === UTILITAIRES ===
@@ -485,7 +587,7 @@ export const adminService = {
     return response.data;
   },
 
-  updateUser: async (id: string, data: any) => {
+  updateUser: async (id: string, data: Payload) => {
     const response = await api.patch(`/auth/admin/users/${id}/`, data);
     return response.data;
   },

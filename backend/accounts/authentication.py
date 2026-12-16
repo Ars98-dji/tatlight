@@ -1,6 +1,8 @@
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import AuthenticationFailed
 
+from .demo import guard
+
 
 class VerifiedJWTAuthentication(JWTAuthentication):
     """JWTAuthentication qui refuse l'accès aux comptes dont l'email n'est pas vérifié.
@@ -19,3 +21,9 @@ class VerifiedJWTAuthentication(JWTAuthentication):
                 code='email_not_verified',
             )
         return user
+
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result is not None:
+            guard(request, result[0])
+        return result

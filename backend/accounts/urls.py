@@ -6,7 +6,7 @@ from .views import (
     RegisterView, LoginView, LogoutView,
     UserProfileView, UpdateProfileView, UploadAvatarView,
     ChangePasswordView, PasswordResetView, PasswordResetConfirmView,
-    verify_email, ResendVerificationView, delete_account,
+    EmailChangeView, verify_email, ResendVerificationView, delete_account,
     AdminUserListView, AdminUserDetailView
 )
 
@@ -29,6 +29,9 @@ urlpatterns = [
     path('password/change/', ChangePasswordView.as_view(), name='change-password'),
     path('password/reset/', PasswordResetView.as_view(), name='password-reset'),
     path('password/reset/confirm/', PasswordResetConfirmView.as_view(), name='password-reset-confirm'),
+
+    # Changement d'adresse email (avec confirmation par lien)
+    path('email/change/', EmailChangeView.as_view(), name='email-change'),
     
     # Vérification d'email
     path('verify-email/<str:uidb64>/<str:token>/', verify_email, name='verify-email'),

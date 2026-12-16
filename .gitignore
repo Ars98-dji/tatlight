@@ -23,3 +23,8 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+backend/private_media/
+
+# Généré (collectstatic, Vite)
+backend/staticfiles/
+*.timestamp-*.mjs

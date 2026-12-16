@@ -26,7 +26,7 @@ class OrderAdmin(admin.ModelAdmin):
             'fields': ('total_amount',)
         }),
         ('Paiement', {
-            'fields': ('payment_method', 'stripe_payment_intent_id')
+            'fields': ('payment_method', 'fedapay_transaction_id')
         }),
         ('Facturation', {
             'fields': ('billing_name', 'billing_email', 'billing_address')

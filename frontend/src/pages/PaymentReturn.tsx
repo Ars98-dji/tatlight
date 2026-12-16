@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Check, X, Loader, AlertTriangle } from 'lucide-react'
-import { orderService } from '../services/api'
+import { AxiosError } from 'axios'
+import { orderService, getApiError, type ApiErrorData } from '../services/api'
 import { useCart } from '../hooks/useCart'
+import { useTranslation } from 'react-i18next'
 
 const VERIFY_TIMEOUT_MS = 20000
 
 export default function PaymentReturn() {
   const [params] = useSearchParams()
   const { clearCart } = useCart()
+  const { t } = useTranslation()
   const [status, setStatus] = useState<'loading' | 'success' | 'error' | 'cancelled'>('loading')
   const [message, setMessage] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -19,13 +22,13 @@ export default function PaymentReturn() {
 
     if (tx_status === 'cancelled' || tx_status === 'canceled' || params.get('close') === 'true') {
       setStatus('cancelled')
-      setMessage("Le paiement a été annulé. Aucun montant n'a été débité.")
+      setMessage(t('paymentReturn.cancelledText'))
       return
     }
 
     if (!transaction_id) {
       setStatus('error')
-      setMessage('Paramètres de paiement manquants.')
+      setMessage(t('paymentReturn.missing'))
       return
     }
 
@@ -38,27 +41,27 @@ export default function PaymentReturn() {
       .then(() => {
         clearCart()
         setStatus('success')
-        setMessage('Paiement confirmé avec succès !')
+        setMessage(t('paymentReturn.successText'))
       })
-      .catch((err: any) => {
+      .catch((err: AxiosError<ApiErrorData>) => {
         if (err?.message === 'timeout') {
           setStatus('error')
-          setMessage("La vérification prend plus de temps que prévu. Vérifiez votre commande dans votre espace personnel.")
+          setMessage(t('paymentReturn.slow'))
           return
         }
         const txStatus = err?.response?.data?.status
         if (txStatus === 'cancelled' || txStatus === 'canceled') {
           setStatus('cancelled')
-          setMessage("Le paiement a été annulé. Aucun montant n'a été débité.")
+          setMessage(t('paymentReturn.cancelledText'))
         } else if (txStatus === 'pending') {
           setStatus('cancelled')
-          setMessage('Le paiement est en attente de validation par votre opérateur. Il sera confirmé automatiquement.')
+          setMessage(t('paymentReturn.pending'))
         } else {
           setStatus('error')
-          setMessage(err?.response?.data?.error || 'Erreur lors de la vérification du paiement.')
+          setMessage(getApiError(err, t('paymentReturn.verifyError')))
         }
       })
-  }, [attempt, clearCart, params])
+  }, [attempt, clearCart, params, t])
 
   const retry = () => setAttempt(a => a + 1)
 
@@ -94,21 +97,21 @@ export default function PaymentReturn() {
 
         {status === 'loading' && (
           <div className="space-y-6">
-            <h1 className="text-2xl font-bold text-gray-900 mt-6">Vérification du paiement...</h1>
-            <p className="text-gray-500">Veuillez patienter pendant la confirmation.</p>
+            <h1 className="text-2xl font-bold text-gray-900 mt-6">{t('paymentReturn.checking')}</h1>
+            <p className="text-gray-500">{t('paymentReturn.wait')}</p>
           </div>
         )}
 
         {status === 'success' && (
           <div className="space-y-6">
-            <h1 className="text-3xl font-bold text-gray-900 mt-6">Paiement réussi !</h1>
+            <h1 className="text-3xl font-bold text-gray-900 mt-6">{t('paymentReturn.success')}</h1>
             <p className="text-gray-600">{message}</p>
             <div className="flex flex-col gap-3 pt-4">
               <Link to="/espace-utilisateur" className="px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all">
-                Accéder à mes achats
+                {t('paymentReturn.toPurchases')}
               </Link>
               <Link to="/" className="text-[#C9A227] hover:underline">
-                Retour à l'accueil
+                {t('product.backHome')}
               </Link>
             </div>
           </div>
@@ -116,14 +119,14 @@ export default function PaymentReturn() {
 
         {status === 'cancelled' && (
           <div className="space-y-6">
-            <h1 className="text-3xl font-bold text-gray-900 mt-6">Paiement annulé</h1>
+            <h1 className="text-3xl font-bold text-gray-900 mt-6">{t('paymentReturn.cancelled')}</h1>
             <p className="text-gray-600">{message}</p>
             <div className="flex flex-col gap-3 pt-4">
               <Link to="/panier" className="px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all">
-                Retour au panier
+                {t('paymentReturn.toCart')}
               </Link>
               <Link to="/" className="text-[#C9A227] hover:underline">
-                Retour à l'accueil
+                {t('product.backHome')}
               </Link>
             </div>
           </div>
@@ -131,17 +134,17 @@ export default function PaymentReturn() {
 
         {status === 'error' && (
           <div className="space-y-6">
-            <h1 className="text-3xl font-bold text-gray-900 mt-6">Paiement échoué</h1>
+            <h1 className="text-3xl font-bold text-gray-900 mt-6">{t('paymentReturn.failed')}</h1>
             <p className="text-gray-600">{message}</p>
             <div className="flex flex-col gap-3 pt-4">
               <button
                 onClick={retry}
                 className="px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all"
               >
-                Réessayer la vérification
+                {t('paymentReturn.retry')}
               </button>
               <Link to="/espace-utilisateur" className="text-[#C9A227] hover:underline">
-                Vérifier mes achats
+                {t('paymentReturn.checkPurchases')}
               </Link>
             </div>
           </div>

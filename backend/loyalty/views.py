@@ -1,4 +1,4 @@
-from rest_framework import status, generics, permissions
+from rest_framework import status, generics, permissions, filters
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -8,7 +8,8 @@ from .models import LoyaltyTransaction, LoyaltyReward, LoyaltyRedemption
 from .serializers import (
     LoyaltyTransactionSerializer, LoyaltyRewardSerializer,
     LoyaltyRedemptionSerializer, LoyaltyRedeemSerializer,
-    LoyaltySummarySerializer
+    LoyaltySummarySerializer,
+    AdminLoyaltyTransactionSerializer, AdminLoyaltyRedemptionSerializer,
 )
 from accounts.models import User
 
@@ -121,8 +122,46 @@ def loyalty_summary(request):
         'tier': user.loyalty_tier,
         'next_tier': next_tier if user.loyalty_tier != 'platinum' else None,
         'progress_to_next_tier': progress,
-        'recent_transactions': LoyaltyTransactionSerializer(recent, many=True).data,
+        'recent_transactions': LoyaltyTransactionSerializer(recent, many=True, context={'request': request}).data,
         'available_rewards': LoyaltyRewardSerializer(rewards, many=True).data,
     }
 
     return Response(data)
+
+
+# === ADMIN (gestion de la fidélité depuis l'admin du site) ===
+
+class AdminLoyaltyRewardListView(generics.ListCreateAPIView):
+    """Liste / création de récompenses (réservé admin)."""
+    queryset = LoyaltyReward.objects.all()
+    serializer_class = LoyaltyRewardSerializer
+    permission_classes = [permissions.IsAdminUser]
+
+
+class AdminLoyaltyRewardDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Modification / suppression d'une récompense."""
+    queryset = LoyaltyReward.objects.all()
+    serializer_class = LoyaltyRewardSerializer
+    permission_classes = [permissions.IsAdminUser]
+
+
+class AdminLoyaltyTransactionListView(generics.ListAPIView):
+    """Historique complet des transactions de fidélité (tous utilisateurs)."""
+    serializer_class = AdminLoyaltyTransactionSerializer
+    permission_classes = [permissions.IsAdminUser]
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['user__email', 'description', 'reference']
+
+    def get_queryset(self):
+        return LoyaltyTransaction.objects.select_related('user')
+
+
+class AdminLoyaltyRedemptionListView(generics.ListAPIView):
+    """Historique complet des échanges de récompenses (tous utilisateurs)."""
+    serializer_class = AdminLoyaltyRedemptionSerializer
+    permission_classes = [permissions.IsAdminUser]
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['user__email', 'reward__name']
+
+    def get_queryset(self):
+        return LoyaltyRedemption.objects.select_related('user', 'reward')

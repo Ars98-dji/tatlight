@@ -17,6 +17,9 @@ from django.contrib.auth.tokens import default_token_generator
 
 def _send_html_email(subject, template_name, context, to_email, reply_to=None):
     """Expédie un email HTML + texte brut à partir d'un template Django."""
+    from accounts.demo import is_demo_email
+    if is_demo_email(to_email):
+        return  # demo accounts use fictitious addresses
     html_body = render_to_string(template_name, context)
 
     # Fallback texte brut : on retire <style>/<script>/<head>, les balises,
@@ -109,4 +112,48 @@ def send_order_confirmation_email(order):
         template_name='emails/order_confirmation.html',
         context=context,
         to_email=recipient,
+    )
+
+
+def send_admin_order_notification(order):
+    """Notifie les administrateurs d'une nouvelle commande payée."""
+    recipients = [e.strip() for e in settings.ADMIN_NOTIFICATION_EMAILS if e.strip()]
+    if not recipients:
+        return
+
+    items = order.items.all()
+    context = {
+        'order': order,
+        'items': items,
+        'frontend_url': settings.FRONTEND_URL.rstrip('/'),
+    }
+    _send_html_email(
+        subject=f'🛒 Nouvelle commande {order.order_number} - {order.total_amount}€',
+        template_name='emails/admin_order_notification.html',
+        context=context,
+        to_email=recipients[0],
+        reply_to=recipients[:1],
+    )
+
+
+def send_email_change_email(user, new_email):
+    """Envoie un lien de confirmation à la nouvelle adresse email.
+
+    Le token est généré pour l'utilisateur : seul le propriétaire du compte
+    peut confirmer le changement (lien de 24h).
+    """
+    token = default_token_generator.make_token(user)
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    verify_link = f"{settings.FRONTEND_URL.rstrip('/')}/verify-email/{uid}/{token}/"
+
+    context = {
+        'user': user,
+        'new_email': new_email,
+        'verify_link': verify_link,
+    }
+    _send_html_email(
+        subject='Confirmez votre nouvelle adresse email - Tatlight',
+        template_name='emails/email_change.html',
+        context=context,
+        to_email=new_email,
     )

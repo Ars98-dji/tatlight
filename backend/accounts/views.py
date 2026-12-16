@@ -14,8 +14,10 @@ from tatlight.emails import (
     send_welcome_email,
     send_verification_email,
     send_password_reset_email,
+    send_email_change_email,
 )
 from tatlight.utils import process_image_upload
+from .demo import is_demo, reset_if_stale
 from .serializers import (
     UserSerializer, AdminUserSerializer, RegisterSerializer, LoginSerializer,
     ChangePasswordSerializer, UpdateProfileSerializer,
@@ -80,6 +82,9 @@ class LoginView(APIView):
                 'error': 'Votre email n\'a pas encore été vérifié. Cliquez sur le lien reçu dans votre boîte mail pour activer votre compte.'
             }, status=status.HTTP_403_FORBIDDEN)
         
+        if is_demo(user):
+            reset_if_stale()
+
         # Générer les tokens JWT
         refresh = RefreshToken.for_user(user)
 
@@ -195,6 +200,51 @@ class UploadAvatarView(APIView):
         }, status=status.HTTP_200_OK)
 
 
+class EmailChangeView(APIView):
+    """Demander un changement d'adresse email.
+
+    Vérifie le mot de passe, stocke la nouvelle adresse dans
+    ``pending_email`` puis envoie un lien de confirmation à la nouvelle
+    adresse (24h). La vue ``verify_email`` applique le changement.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        new_email = request.data.get('email', '').strip().lower()
+        password = request.data.get('password', '')
+
+        if not new_email or not password:
+            return Response({
+                'error': 'La nouvelle adresse et votre mot de passe sont requis.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user
+
+        if new_email == user.email:
+            return Response({
+                'error': 'Votre nouvelle adresse est identique à l\'adresse actuelle.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if User.objects.filter(email=new_email).exclude(pk=user.pk).exists():
+            return Response({
+                'error': 'Cette adresse email est déjà utilisée par un autre compte.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if not user.check_password(password):
+            return Response({
+                'error': 'Mot de passe incorrect.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        user.pending_email = new_email
+        user.save(update_fields=['pending_email'])
+        send_email_change_email(user, new_email)
+
+        return Response({
+            'message': f'Un email de confirmation a été envoyé à {new_email}. Cliquez sur le lien qu\'il contient pour valider le changement.'
+        }, status=status.HTTP_200_OK)
+
+
 class ChangePasswordView(APIView):
     """Vue pour changer le mot de passe"""
     
@@ -290,19 +340,25 @@ def verify_email(request, uidb64, token):
     # de l'adresse email, aucun mot de passe supplémentaire n'est requis.
     refresh = RefreshToken.for_user(user)
 
-    if user.is_verified:
+    # Changement d'email : le lien de confirmation valide la nouvelle adresse
+    if user.pending_email:
+        user.email = user.pending_email
+        user.pending_email = None
+        user.is_verified = True
+        message = 'Votre nouvelle adresse email a bien été confirmée !'
+    elif user.is_verified:
         message = 'Email déjà vérifié.'
     else:
         user.is_verified = True
-        user.save(update_fields=['is_verified'])
-
-        # Email de bienvenue envoyé une seule fois, à l'activation du compte
-        if not user.welcome_email_sent and not user.is_staff and not user.is_superuser:
-            user.welcome_email_sent = True
-            user.save(update_fields=['welcome_email_sent'])
-            send_welcome_email(user)
-
         message = 'Email vérifié avec succès !'
+
+    user.save()
+
+    # Email de bienvenue envoyé une seule fois, à l'activation du compte
+    if not user.welcome_email_sent and not user.is_staff and not user.is_superuser:
+        user.welcome_email_sent = True
+        user.save(update_fields=['welcome_email_sent'])
+        send_welcome_email(user)
 
     return Response({
         'message': message,

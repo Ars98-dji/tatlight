@@ -1,5 +1,13 @@
 from rest_framework import serializers
+from products.i18n import wants_english
 from .models import LoyaltyTransaction, LoyaltyReward, LoyaltyRedemption
+
+# Descriptions are stored in French; these prefixes are the ones the code writes
+# (orders.views, loyalty.views, demo seed), so English readers get them translated.
+_DESCRIPTION_EN = (
+    ('Points pour la commande ', 'Points for order '),
+    ('Échange: ', 'Redeemed: '),
+)
 
 
 class LoyaltyTransactionSerializer(serializers.ModelSerializer):
@@ -7,6 +15,22 @@ class LoyaltyTransactionSerializer(serializers.ModelSerializer):
         model = LoyaltyTransaction
         fields = ['id', 'user', 'points', 'transaction_type', 'description', 'reference', 'created_at']
         read_only_fields = ['user']
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        if wants_english(self.context):
+            for fr, en in _DESCRIPTION_EN:
+                if data['description'].startswith(fr):
+                    data['description'] = en + data['description'][len(fr):]
+                    break
+        return data
+
+
+class AdminLoyaltyTransactionSerializer(LoyaltyTransactionSerializer):
+    user_email = serializers.CharField(source='user.email', read_only=True)
+
+    class Meta(LoyaltyTransactionSerializer.Meta):
+        fields = ['id', 'user', 'user_email', 'points', 'transaction_type', 'description', 'reference', 'created_at']
 
 
 class LoyaltyRewardSerializer(serializers.ModelSerializer):
@@ -22,6 +46,13 @@ class LoyaltyRedemptionSerializer(serializers.ModelSerializer):
         model = LoyaltyRedemption
         fields = ['id', 'user', 'reward', 'reward_name', 'points_spent', 'created_at']
         read_only_fields = ['user']
+
+
+class AdminLoyaltyRedemptionSerializer(LoyaltyRedemptionSerializer):
+    user_email = serializers.CharField(source='user.email', read_only=True)
+
+    class Meta(LoyaltyRedemptionSerializer.Meta):
+        fields = ['id', 'user', 'user_email', 'reward', 'reward_name', 'points_spent', 'created_at']
 
 
 class LoyaltyRedeemSerializer(serializers.Serializer):

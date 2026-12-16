@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, ArrowLeft } from 'lucide-react'
-import { authService } from '../services/api'
+import { authService, getApiError } from '../services/api'
 import toast from 'react-hot-toast'
+import { useTranslation } from 'react-i18next'
+import i18n from '../i18n'
 
 type Status = 'form' | 'loading' | 'success' | 'error'
 
@@ -13,14 +15,16 @@ function passwordStrength(password: string): { score: number; label: string; col
   if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score++
   if (/\d/.test(password)) score++
   if (/[^A-Za-z0-9]/.test(password)) score++
-  const labels = ['Très faible', 'Faible', 'Moyen', 'Bon', 'Excellent']
+  const labels = i18n.t('auth.strength', { returnObjects: true }) as string[]
   const colors = ['#EF4444', '#F97316', '#C9A227', '#84CC16', '#22C55E']
-  return { score, label: labels[score], color: colors[score] }
+  const i = Math.min(score, labels.length - 1)
+  return { score, label: labels[i], color: colors[i] }
 }
 
 export default function ResetPasswordConfirm() {
   const { uid, token } = useParams()
   const navigate = useNavigate()
+  const { t } = useTranslation()
 
   const [status, setStatus] = useState<Status>('form')
   const [errorMsg, setErrorMsg] = useState('')
@@ -33,11 +37,11 @@ export default function ResetPasswordConfirm() {
     e.preventDefault()
 
     if (newPassword.length < 8) {
-      toast.error('8 caractères minimum')
+      toast.error(t('auth.errors.passwordShort'))
       return
     }
     if (newPassword !== newPasswordConfirm) {
-      toast.error('Les mots de passe ne correspondent pas')
+      toast.error(t('auth.errors.mismatch'))
       return
     }
 
@@ -50,10 +54,9 @@ export default function ResetPasswordConfirm() {
         new_password_confirm: newPasswordConfirm,
       })
       setStatus('success')
-      toast.success('Mot de passe réinitialisé avec succès !')
-    } catch (error: any) {
-      const data = error.response?.data
-      setErrorMsg(data?.error || 'Ce lien est invalide ou expiré.')
+      toast.success(t('resetPassword.done'))
+    } catch (error: unknown) {
+      setErrorMsg(getApiError(error, t('resetPassword.expired')))
       setStatus('error')
     }
   }
@@ -70,11 +73,11 @@ export default function ResetPasswordConfirm() {
       </div>
       <div className="max-w-md w-full relative">
         <div className="text-center mb-8">
-          <p className="eyebrow block mb-3">Récupération de compte</p>
+          <p className="eyebrow block mb-3">{t('resetPassword.eyebrow')}</p>
           <h1 className="font-display text-4xl font-bold text-[#0D1B2A] mb-2">
-            Nouveau <span className="text-[#C9A227] glow-gold">mot de passe</span>
+            {t('resetPassword.titleStart')} <span className="text-[#C9A227] glow-gold">{t('resetPassword.titleAccent')}</span>
           </h1>
-          <p className="text-gray-500">Choisissez un nouveau mot de passe pour votre compte</p>
+          <p className="text-gray-500">{t('resetPassword.subtitle')}</p>
         </div>
 
         <div className="bg-white rounded-3xl p-8 md:p-10 shadow-xl border border-[#C9A227]/20">
@@ -85,13 +88,13 @@ export default function ResetPasswordConfirm() {
                   <path className="check-draw" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                 </svg>
               </div>
-              <h2 className="font-display text-2xl font-bold text-[#0D1B2A] mb-2">Mot de passe modifié</h2>
-              <p className="text-gray-500 mb-8">Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.</p>
+              <h2 className="font-display text-2xl font-bold text-[#0D1B2A] mb-2">{t('resetPassword.successTitle')}</h2>
+              <p className="text-gray-500 mb-8">{t('resetPassword.successText')}</p>
               <button
                 onClick={() => navigate('/login')}
                 className="w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all"
               >
-                Se connecter
+                {t('resetPassword.login')}
               </button>
             </div>
           ) : status === 'error' ? (
@@ -101,20 +104,20 @@ export default function ResetPasswordConfirm() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v3.5m0 3.5h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
                 </svg>
               </div>
-              <h2 className="font-display text-2xl font-bold text-[#0D1B2A] mb-2">Réinitialisation impossible</h2>
+              <h2 className="font-display text-2xl font-bold text-[#0D1B2A] mb-2">{t('resetPassword.errorTitle')}</h2>
               <p className="text-gray-500 mb-8">{errorMsg}</p>
               <Link
                 to="/connexion"
                 className="inline-block w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all"
               >
-                Retour à la connexion
+                {t('resetPassword.backLogin')}
               </Link>
             </div>
           ) : (
             <>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-gray-700 text-sm font-medium mb-2">Nouveau mot de passe</label>
+                  <label className="block text-gray-700 text-sm font-medium mb-2">{t('resetPassword.newPassword')}</label>
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
@@ -156,7 +159,7 @@ export default function ResetPasswordConfirm() {
                 </div>
 
                 <div>
-                  <label className="block text-gray-700 text-sm font-medium mb-2">Confirmer le mot de passe</label>
+                  <label className="block text-gray-700 text-sm font-medium mb-2">{t('resetPassword.confirm')}</label>
                   <div className="relative">
                     <input
                       type={showConfirm ? 'text' : 'password'}
@@ -183,7 +186,7 @@ export default function ResetPasswordConfirm() {
                   disabled={status === 'loading'}
                   className="w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all disabled:opacity-50 disabled:hover:translate-y-0"
                 >
-                  {status === 'loading' ? 'Enregistrement…' : 'Réinitialiser le mot de passe'}
+                  {status === 'loading' ? t('resetPassword.saving') : t('resetPassword.submit')}
                 </button>
               </form>
               <button
@@ -191,7 +194,7 @@ export default function ResetPasswordConfirm() {
                 onClick={() => navigate('/connexion')}
                 className="mt-4 w-full flex items-center justify-center gap-2 text-gray-500 hover:text-gray-900 transition-colors"
               >
-                <ArrowLeft className="w-4 h-4" /> Retour à la connexion
+                <ArrowLeft className="w-4 h-4" /> {t('resetPassword.backLogin')}
               </button>
             </>
           )}

@@ -1,34 +1,42 @@
 import React, { useState, useEffect, useRef } from "react"
 import { Link } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
-import {BookOpen, Layout, GraduationCap, Star, TrendingUp, Sparkles, ArrowRight, Users, ChevronRight, Mail, ChevronDown, ShieldCheck, Zap, Headphones} from 'lucide-react'
+import { motion, AnimatePresence, type Variants } from 'framer-motion'
+import {BookOpen, Layout, GraduationCap, Star, TrendingUp, Sparkles, ArrowRight, Users, ChevronRight, Mail, ChevronDown, ShieldCheck, Zap, Headphones, type LucideIcon} from 'lucide-react'
 import { productService, newsletterService, homeService } from '../services/api'
+import useSeo from '../hooks/useSeo'
 import toast from 'react-hot-toast'
+import { useTranslation } from 'react-i18next'
+import { formatEUR } from '../lib/format'
 
 interface Product { id: string; type: string; title: string; slug: string; short_description: string; price: string; compare_price?: string; image?: string; category_name: string; category_slug: string; sales_count: number; rating: string; rating_count: number; is_featured: boolean; }
 
-interface Testimonial { id: number | string; name: string; role: string; content: string; rating: number; avatar?: string | null }
-
-const iconMap: Record<string, any> = { ebook: BookOpen, template: Layout, formation: GraduationCap }
-
-const categoryImages: Record<string, string> = {
-  ebooks: '/images/ebooks.jpg',
-  templates: '/images/templates.jpg',
-  formations: '/images/formations.jpg',
+interface PaginatedList {
+  count: number;
+  results: Product[];
 }
 
-const faqItems = [
-  { q: 'Comment reçois-je mon contenu après l\'achat ?', a: 'Dès que votre paiement est confirmé, le contenu est immédiatement disponible au téléchargement dans votre espace personnel, section "Mes achats". Aucune attente !' },
-  { q: 'Quels moyens de paiement acceptez-vous ?', a: 'Nous acceptons le paiement mobile Money (MTN, Moov), les cartes bancaires Visa/Mastercard ainsi que FedaPay. Toutes les transactions sont sécurisées.' },
-  { q: 'Les contenus sont-ils accessibles à vie ?', a: 'Oui. Une fois achetés, vos ebooks, templates et formations vous appartiennent et restent accessibles à vie, y compris les mises à jour futures.' },
-  { q: 'Puis-je être remboursé si le contenu ne me convient pas ?', a: 'Chaque contenu est décrit en détail avant l\'achat. Si un problème survient, notre support est disponible 24h/24 pour vous accompagner.' },
-  { q: 'Comment fonctionne le programme de fidélité ?', a: 'Chaque achat vous fait gagner des points échangeables contre des réductions et des contenus exclusifs. Consultez votre tableau de bord pour suivre vos points.' },
-]
+interface Testimonial { id: number | string; name: string; role: string; content: string; rating: number; avatar?: string | null }
+
+const iconMap: Record<string, LucideIcon> = { ebook: BookOpen, template: Layout, formation: GraduationCap }
+
+const categoryImages: Record<string, string> = {
+  ebooks: '/images/ebooks.webp',
+  templates: '/images/templates.webp',
+  formations: '/images/formations.webp',
+}
+
 
 function CountUp({ end, suffix, duration = 2000 }: { end: number; suffix?: string; duration?: number }) {
   const [count, setCount] = useState(0)
   const ref = useRef<HTMLSpanElement>(null)
   const counted = useRef(false)
+  const endRef = useRef(end)
+
+  // Data can arrive after the animation started (slow API): aim for the latest value.
+  useEffect(() => {
+    endRef.current = end
+    if (counted.current) setCount(end)
+  }, [end])
 
   useEffect(() => {
     const el = ref.current?.closest('section') || ref.current?.closest('[data-animate]')
@@ -40,7 +48,7 @@ function CountUp({ end, suffix, duration = 2000 }: { end: number; suffix?: strin
         const step = (now: number) => {
           const progress = Math.min((now - start) / duration, 1)
           const eased = 1 - Math.pow(1 - progress, 3)
-          setCount(Math.floor(eased * end))
+          setCount(Math.floor(eased * endRef.current))
           if (progress < 1) requestAnimationFrame(step)
         }
         requestAnimationFrame(step)
@@ -49,27 +57,32 @@ function CountUp({ end, suffix, duration = 2000 }: { end: number; suffix?: strin
     }, { threshold: 0.3 })
     observer.observe(el)
     return () => observer.disconnect()
-  }, [end, duration])
+  }, [duration])
 
   return <span ref={ref}>{count}{suffix}</span>
 }
 
-const heroPhrases = [
-  { line: "Illuminez Votre Parcours", highlight: "avec des Contenus d'Exception" },
-  { line: "Élevez Votre Potentiel", highlight: "avec des Ressources Premium" },
-  { line: "Transformez Votre Vision", highlight: "avec des Créations Uniques" },
-]
+const HERO_PHRASES = 3
 
-const containerVariants = {
+const containerVariants: Variants = {
   hidden: { opacity: 0 },
   visible: { opacity: 1, transition: { staggerChildren: 0.15 } },
 }
-const itemVariants = {
+const itemVariants: Variants = {
   hidden: { opacity: 0, y: 30 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: 'easeOut' } },
 }
 
 export default function Home() {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  const faqItems = t('home.faq.items', { returnObjects: true }) as { q: string; a: string }[]
+  useSeo({
+    title: t('home.seoTitle'),
+    path: '/',
+    brand: true,
+  })
+
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([])
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({})
   const [products, setProducts] = useState<{ newest: Product[]; bestsellers: Product[] }>({ newest: [], bestsellers: [] })
@@ -98,46 +111,51 @@ export default function Home() {
         setStatsLoaded(true)
       })
       .catch(() => {})
-  }, [])
+  }, [lang])
 
   useEffect(() => {
-    Promise.all([
-      productService.getFeaturedProducts(),
-      productService.getProducts({ ordering: '-created_at' }),
-      productService.getProducts({ ordering: '-sales_count' }),
-      productService.getProductsByType('ebook'),
-      productService.getProductsByType('template'),
-      productService.getProductsByType('formation'),
-    ]).then(([prods, newest, bestsellers, ebookRes, templateRes, formationRes]) => {
-      const toList = (data: any) => Array.isArray(data) ? data : data?.results || []
-      const countOf = (data: any) => (data && typeof data === 'object' && 'count' in data) ? data.count : toList(data).length
-      setFeaturedProducts(toList(prods))
+    const load = async () => {
+      const [prods, newest, bestsellers, ebookRes, templateRes, formationRes] = await Promise.allSettled([
+        productService.getFeaturedProducts(),
+        productService.getProducts({ ordering: '-created_at' }),
+        productService.getProducts({ ordering: '-sales_count' }),
+        productService.getProductsByType('ebook'),
+        productService.getProductsByType('template'),
+        productService.getProductsByType('formation'),
+      ])
+      const toList = (data: unknown): Product[] => Array.isArray(data) ? (data as Product[]) : ((data as PaginatedList | null)?.results ?? [])
+      const countOf = (data: unknown) => (data && typeof data === 'object' && 'count' in data) ? Number((data as { count: unknown }).count) : toList(data).length
+      const value = <T,>(r: PromiseSettledResult<T>) => r.status === 'fulfilled' ? r.value : null
+      setFeaturedProducts(toList(value(prods) ?? undefined))
       setProducts({
-        newest: toList(newest).slice(0, 2),
-        bestsellers: toList(bestsellers).slice(0, 2),
+        newest: toList(value(newest) ?? undefined).slice(0, 4),
+        bestsellers: toList(value(bestsellers) ?? undefined).slice(0, 4),
       })
       setCategoryCounts({
-        ebooks: countOf(ebookRes),
-        templates: countOf(templateRes),
-        formations: countOf(formationRes),
+        ebooks: countOf(value(ebookRes) ?? undefined),
+        templates: countOf(value(templateRes) ?? undefined),
+        formations: countOf(value(formationRes) ?? undefined),
       })
-    }).catch(() => {}).finally(() => {})
-  }, [])
+    }
+    load()
+  }, [lang])
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setPhraseIndex((prev) => (prev + 1) % heroPhrases.length)
+      setPhraseIndex((prev) => (prev + 1) % HERO_PHRASES)
     }, 4000)
     return () => clearInterval(interval)
   }, [])
 
   const displayCategories = [
-    { name: 'Ebooks', slug: 'ebooks', description: 'Découvrez des savoirs qui transforment', count: categoryCounts.ebooks ?? 0 },
-    { name: 'Templates', slug: 'templates', description: 'Designs prêts à illuminer vos projets', count: categoryCounts.templates ?? 0 },
-    { name: 'Formations', slug: 'formations', description: 'Maîtrisez de nouvelles compétences', count: categoryCounts.formations ?? 0 },
+    { name: t('nav.ebooks'), slug: 'ebooks', description: t('home.categories.ebooks'), count: categoryCounts.ebooks ?? 0 },
+    { name: t('nav.templates'), slug: 'templates', description: t('home.categories.templates'), count: categoryCounts.templates ?? 0 },
+    { name: t('nav.formations'), slug: 'formations', description: t('home.categories.formations'), count: categoryCounts.formations ?? 0 },
   ]
 
   const featured = featuredProducts.length > 0 ? featuredProducts[0] : null
+  // A small member count reads as a weakness: only shown once it is meaningful.
+  const showMembers = stats.members >= 100
 
   return (
     <div className="min-h-screen bg-white overflow-hidden">
@@ -155,7 +173,7 @@ export default function Home() {
           <div className="text-center max-w-4xl mx-auto">
             <motion.div variants={itemVariants} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full mb-6 md:mb-8 bg-[#C9A227]/10 border border-[#C9A227]/25">
               <Sparkles className="w-4 h-4 text-[#C9A227]" />
-              <span className="text-sm font-medium tracking-wide text-[#A07C12]">Ebooks · Templates · Formations</span>
+              <span className="text-sm font-medium tracking-wide text-[#A07C12]">{t('home.badge')}</span>
             </motion.div>
 
             <motion.div variants={itemVariants} className="min-h-[140px] md:min-h-[210px] flex items-center justify-center mb-8 md:mb-6">
@@ -168,22 +186,22 @@ export default function Home() {
                   transition={{ duration: 0.5, ease: 'easeInOut' }}
                   className="text-3xl md:text-6xl font-bold text-gray-900 leading-tight"
                 >
-                  {heroPhrases[phraseIndex].line}<br />
-                  <span className="text-[#C9A227] glow-gold">{heroPhrases[phraseIndex].highlight}</span>
+                  {t(`home.hero.${phraseIndex}.line`)}<br />
+                  <span className="text-[#C9A227] glow-gold">{t(`home.hero.${phraseIndex}.highlight`)}</span>
                 </motion.h1>
               </AnimatePresence>
             </motion.div>
 
             <motion.p variants={itemVariants} className="text-base md:text-xl text-gray-600 mb-8 md:mb-10 leading-relaxed max-w-3xl mx-auto">
-              Des ebooks, instrumentales, templates et formations sélectionnés avec soin pour éclairer votre parcours — téléchargez-les immédiatement après l'achat.
+              {t('home.lead')}
             </motion.p>
 
             <motion.div variants={itemVariants} className="flex flex-col sm:flex-row gap-4 md:gap-6 justify-center items-center">
               <Link to="/categorie/ebooks" className="w-full sm:w-auto px-6 md:px-8 py-3 md:py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all flex items-center justify-center gap-2 group text-sm md:text-base">
-                Explorer les contenus <ArrowRight className="w-4 h-4 md:w-5 md:h-5 group-hover:translate-x-1 transition-transform" />
+                {t('home.explore')} <ArrowRight className="w-4 h-4 md:w-5 md:h-5 group-hover:translate-x-1 transition-transform" />
               </Link>
               <Link to="/a-propos" className="w-full sm:w-auto px-6 md:px-10 py-3 md:py-4 bg-transparent border-2 border-[#C9A227] text-[#A07C12] rounded-full font-semibold hover:bg-[#C9A227]/10 transition-all group flex items-center justify-center gap-2 text-sm md:text-lg">
-                En savoir plus <ChevronRight className="w-5 h-5 md:w-6 md:h-6 text-[#C9A227] group-hover:translate-x-1 transition-transform" />
+                {t('home.learnMore')} <ChevronRight className="w-5 h-5 md:w-6 md:h-6 text-[#C9A227] group-hover:translate-x-1 transition-transform" />
               </Link>
             </motion.div>
 
@@ -203,9 +221,9 @@ export default function Home() {
             viewport={{ once: true }}
             className="text-center mb-12"
           >
-            <span className="eyebrow block mb-3">Nos univers</span>
-            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">Explorez nos contenus</h2>
-            <p className="text-gray-500 text-lg">Trois univers, une même exigence de qualité</p>
+            <span className="eyebrow block mb-3">{t('home.categories.eyebrow')}</span>
+            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">{t('home.categories.title')}</h2>
+            <p className="text-gray-500 text-lg">{t('home.categories.subtitle')}</p>
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -234,7 +252,7 @@ export default function Home() {
                       <h3 className="text-xl font-bold text-gray-900 group-hover:text-[#C9A227] transition-colors duration-300">{cat.name}</h3>
                       <ArrowRight className="w-5 h-5 text-[#C9A227] opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all duration-300" />
                     </div>
-                    <p className="text-gray-500 text-sm mb-4">{cat.description || `Découvrez nos ${cat.name.toLowerCase()}`}</p>
+                    <p className="text-gray-500 text-sm mb-4">{cat.description}</p>
                     <div className="flex items-center gap-2 text-sm font-medium text-[#A07C12]">
                       <TrendingUp className="w-4 h-4" /> <CountUp end={cat.count} duration={1500} />
                     </div>
@@ -256,9 +274,9 @@ export default function Home() {
               viewport={{ once: true }}
               className="text-center mb-12"
             >
-              <span className="eyebrow block mb-3">Sélection du jour</span>
-              <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">La <span className="text-[#C9A227] glow-gold">Lumière du Jour</span></h2>
-              <p className="text-gray-500 text-lg">Notre recommandation spéciale pour vous</p>
+              <span className="eyebrow block mb-3">{t('home.featured.eyebrow')}</span>
+              <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">{t('home.featured.title')} <span className="text-[#C9A227] glow-gold">{t('home.featured.highlight')}</span></h2>
+              <p className="text-gray-500 text-lg">{t('home.featured.subtitle')}</p>
             </motion.div>
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -275,7 +293,7 @@ export default function Home() {
                     ) : (
                       <div className="w-full h-full flex items-center justify-center"><BookOpen className="w-16 h-16 text-gray-300" /></div>
                     )}
-                    <div className="absolute top-4 right-4 px-3 py-1 bg-[#C9A227] text-[#0D1B2A] rounded-full text-sm font-semibold">Recommandé</div>
+                    <div className="absolute top-4 right-4 px-3 py-1 bg-[#C9A227] text-[#0D1B2A] rounded-full text-sm font-semibold">{t('home.featured.badge')}</div>
                   </div>
                   <div className="flex flex-col justify-center">
                     <div className="inline-flex items-center gap-2 text-[#C9A227] text-sm font-medium mb-3 uppercase tracking-wide">{featured.category_name}</div>
@@ -284,11 +302,11 @@ export default function Home() {
                       <div className="flex items-center gap-1">
                         {[...Array(5)].map((_, i) => (<Star key={i} className={`w-4 h-4 ${i < Math.floor(Number(featured.rating)) ? 'fill-[#C9A227] text-[#C9A227]' : 'text-gray-300'}`} />))}
                       </div>
-                      <span className="text-gray-500 text-sm">{featured.rating} ({featured.rating_count} avis)</span>
+                      <span className="text-gray-500 text-sm">{Number(featured.rating).toFixed(1)} · {t('common.reviews', { count: featured.rating_count })}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <div className="text-3xl font-bold text-[#C9A227]">{featured.price}€</div>
-                      <div className="flex items-center gap-2 text-[#C9A227] font-semibold group-hover:translate-x-2 transition-transform">Découvrir <ArrowRight className="w-5 h-5" /></div>
+                      <div className="text-3xl font-bold text-[#C9A227]">{formatEUR(featured.price)}</div>
+                      <div className="flex items-center gap-2 text-[#C9A227] font-semibold group-hover:translate-x-2 transition-transform">{t('common.discover')} <ArrowRight className="w-5 h-5" /></div>
                     </div>
                   </div>
                 </div>
@@ -307,9 +325,9 @@ export default function Home() {
             viewport={{ once: true }}
             className="text-center mb-10"
           >
-            <span className="eyebrow block mb-3">Le choix de la communauté</span>
-            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">Nos contenus <span className="text-[#C9A227] glow-gold">populaires</span></h2>
-            <p className="text-gray-500 text-lg mb-8">Les créations les plus appréciées de notre communauté</p>
+            <span className="eyebrow block mb-3">{t('home.popular.eyebrow')}</span>
+            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">{t('home.popular.title')} <span className="text-[#C9A227] glow-gold">{t('home.popular.highlight')}</span></h2>
+            <p className="text-gray-500 text-lg mb-8">{t('home.popular.subtitle')}</p>
             <div className="inline-flex bg-white border border-[#C9A227]/30 rounded-full p-1">
               {(['newest', 'bestsellers'] as const).map((tab) => (
                 <button
@@ -317,7 +335,7 @@ export default function Home() {
                   onClick={() => setProductTab(tab)}
                   className={`px-6 py-2.5 rounded-full font-semibold transition-all ${productTab === tab ? 'bg-[#C9A227] text-[#0D1B2A] shadow-md' : 'text-[#A07C12] hover:bg-[#C9A227]/10'}`}
                 >
-                  {tab === 'newest' ? 'Nouveautés' : 'Meilleures Ventes'}
+                  {t(`home.popular.${tab}`)}
                 </button>
               ))}
             </div>
@@ -359,8 +377,8 @@ export default function Home() {
                         <span className="text-gray-500 text-xs">({product.rating_count})</span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <div className="text-xl font-bold text-[#C9A227]">{product.price}€</div>
-                        <div className="flex items-center gap-1 text-[#C9A227] font-semibold text-sm opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all">Voir <ArrowRight className="w-4 h-4" /></div>
+                        <div className="text-xl font-bold text-[#C9A227]">{formatEUR(product.price)}</div>
+                        <div className="flex items-center gap-1 text-[#C9A227] font-semibold text-sm opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all">{t('home.popular.view')} <ArrowRight className="w-4 h-4" /></div>
                       </div>
                     </div>
                   </Link>
@@ -371,7 +389,7 @@ export default function Home() {
 
           <div className="text-center mt-10">
             <Link to="/categorie/tous" className="inline-flex items-center gap-2 px-8 py-3 bg-transparent border border-[#C9A227] text-[#A07C12] rounded-full font-semibold hover:bg-[#C9A227] hover:text-[#0D1B2A] transition-all">
-              Voir tous les contenus <ArrowRight className="w-5 h-5" />
+              {t('home.popular.all')} <ArrowRight className="w-5 h-5" />
             </Link>
           </div>
         </div>
@@ -387,32 +405,32 @@ export default function Home() {
             viewport={{ once: true }}
             className="text-center mb-12"
           >
-            <span className="eyebrow block mb-3">Ils nous font confiance</span>
-            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">Ce que disent nos membres</h2>
-            <p className="text-gray-500 text-lg">Des milliers de créateurs nous font confiance</p>
+            <span className="eyebrow block mb-3">{t('home.reviews.eyebrow')}</span>
+            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">{t('home.reviews.title')}</h2>
+            <p className="text-gray-500 text-lg">{t('home.reviews.subtitle')}</p>
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {testimonials.map((t, idx) => (
+            {testimonials.map((item, idx) => (
               <motion.div
-                key={t.id}
+                key={item.id}
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: idx * 0.1 }}
                 viewport={{ once: true }}
                 className="p-6 bg-white border-2 border-gray-200 rounded-2xl hover:border-[#C9A227] transition-all duration-300 hover:shadow-lg"
               >
-                <div className="flex items-center gap-1 mb-4">{[...Array(t.rating)].map((_, i) => (<Star key={i} className="w-4 h-4 fill-[#C9A227] text-[#C9A227]" />))}</div>
-                <p className="text-gray-600 mb-6 leading-relaxed italic">"{t.content}"</p>
+                <div className="flex items-center gap-1 mb-4">{[...Array(item.rating)].map((_, i) => (<Star key={i} className="w-4 h-4 fill-[#C9A227] text-[#C9A227]" />))}</div>
+                <p className="text-gray-600 mb-6 leading-relaxed italic">"{item.content}"</p>
                 <div className="flex items-center gap-3">
-                  {t.avatar ? (
-                    <img loading="lazy" src={t.avatar} alt={t.name} className="w-12 h-12 rounded-full object-cover border-2 border-[#C9A227]/30" />
+                  {item.avatar ? (
+                    <img loading="lazy" src={item.avatar} alt={item.name} className="w-12 h-12 rounded-full object-cover border-2 border-[#C9A227]/30" />
                   ) : (
                     <div className="w-12 h-12 rounded-full bg-[#C9A227]/20 border-2 border-[#C9A227]/30 flex items-center justify-center text-[#A07C12] font-bold">
-                      {t.name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()}
+                      {item.name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()}
                     </div>
                   )}
-                  <div><div className="text-gray-900 font-semibold">{t.name}</div><div className="text-gray-500 text-sm">{t.role}</div></div>
+                  <div><div className="text-gray-900 font-semibold">{item.name}</div><div className="text-gray-500 text-sm">{item.role}</div></div>
                 </div>
               </motion.div>
             ))}
@@ -429,12 +447,16 @@ export default function Home() {
             whileInView={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
             viewport={{ once: true }}
-            className="grid grid-cols-2 md:grid-cols-4 gap-8"
+            className={`grid grid-cols-2 gap-8 ${[showMembers, true, stats.avg_rating > 0, true].filter(Boolean).length === 4 ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}
           >
-            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={stats.members} suffix="+" /></div><div className="text-gray-300">Membres Actifs</div></div>
-            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={stats.products} suffix="+" /></div><div className="text-gray-300">Contenus Premium</div></div>
-            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={stats.avg_rating} suffix="%" /></div><div className="text-gray-300">Satisfaction</div></div>
-            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={24} suffix="/7" /></div><div className="text-gray-300">Support</div></div>
+            {showMembers && (
+              <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={stats.members} /></div><div className="text-gray-300">{t('home.stats.members')}</div></div>
+            )}
+            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={stats.products} /></div><div className="text-gray-300">{t('home.stats.products')}</div></div>
+            {stats.avg_rating > 0 && (
+              <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={stats.avg_rating} suffix="%" /></div><div className="text-gray-300">{t('home.stats.satisfaction')}</div></div>
+            )}
+            <div className="text-center"><div className="text-4xl md:text-5xl font-bold text-[#C9A227] mb-2"><CountUp end={stats.sales} /></div><div className="text-gray-300">{t('home.stats.sales')}</div></div>
           </motion.div>
         </div>
       </section>
@@ -452,11 +474,11 @@ export default function Home() {
             <div className="absolute -top-16 -right-16 w-64 h-64 bg-[#C9A227]/20 rounded-full blur-3xl" />
             <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-[#C9A227]/10 rounded-full blur-3xl" />
             <Mail className="w-14 h-14 text-[#C9A227] mx-auto mb-6 relative z-10" />
-            <h2 className="text-3xl md:text-4xl font-bold text-white mb-4 relative z-10">Rejoignez Notre Newsletter</h2>
-            <p className="text-gray-300 text-lg mb-8 relative z-10">Recevez chaque semaine nos nouveautés, offres exclusives et contenus gratuits. Zéro spam, promis.</p>
+            <h2 className="text-3xl md:text-4xl font-bold text-white mb-4 relative z-10">{t('home.newsletter.title')}</h2>
+            <p className="text-gray-300 text-lg mb-8 relative z-10">{t('home.newsletter.text')}</p>
             {subscribed ? (
               <div className="relative z-10 inline-flex items-center gap-2 px-6 py-4 bg-[#C9A227]/20 border border-[#C9A227]/40 text-[#C9A227] rounded-full font-semibold">
-                <Sparkles className="w-5 h-5" /> Merci ! Votre inscription a bien été prise en compte.
+                <Sparkles className="w-5 h-5" /> {t('home.newsletter.done')}
               </div>
             ) : (
               <form
@@ -468,7 +490,7 @@ export default function Home() {
                     await newsletterService.subscribe(email.trim())
                     setSubscribed(true)
                   } catch {
-                    toast.error("Impossible de vous inscrire. Réessayez plus tard.")
+                    toast.error(t('home.newsletter.failed'))
                   } finally {
                     setSubscribing(false)
                   }
@@ -480,14 +502,21 @@ export default function Home() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Votre adresse email"
+                  placeholder={t('home.newsletter.placeholder')}
+                  aria-label={t('home.newsletter.placeholder')}
                   className="flex-1 px-6 py-4 bg-white/10 border border-white/20 rounded-full text-white placeholder:text-gray-400 focus:outline-none focus:border-[#C9A227] focus:bg-white/15 transition-all"
                 />
                 <button type="submit" disabled={subscribing} className="px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all flex items-center justify-center gap-2 disabled:opacity-50">
-                  S'inscrire <ArrowRight className="w-5 h-5" />
+                  {t('home.newsletter.submit')} <ArrowRight className="w-5 h-5" />
                 </button>
               </form>
             )}
+            <Link
+              to="/contact"
+              className="relative z-10 inline-flex items-center gap-2 mt-6 px-8 py-4 border border-[#C9A227]/40 text-[#C9A227] rounded-full font-semibold hover:bg-[#C9A227]/10 transition-all"
+            >
+              <Headphones className="w-5 h-5" /> {t('home.newsletter.contact')}
+            </Link>
           </motion.div>
         </div>
       </section>
@@ -501,9 +530,9 @@ export default function Home() {
             viewport={{ once: true }}
             className="text-center mb-12"
           >
-            <span className="eyebrow block mb-3">Besoin d'aide</span>
-            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">Questions <span className="text-[#C9A227] glow-gold">fréquentes</span></h2>
-            <p className="text-gray-500 text-lg">Tout ce que vous devez savoir avant de commencer</p>
+            <span className="eyebrow block mb-3">{t('home.faq.eyebrow')}</span>
+            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">{t('home.faq.title')} <span className="text-[#C9A227] glow-gold">{t('home.faq.highlight')}</span></h2>
+            <p className="text-gray-500 text-lg">{t('home.faq.subtitle')}</p>
           </motion.div>
 
           <div className="max-w-3xl mx-auto space-y-4">
@@ -540,16 +569,26 @@ export default function Home() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-12 max-w-4xl mx-auto">
             <div className="flex items-center gap-3 p-4 bg-white border border-[#C9A227]/20 rounded-xl">
               <ShieldCheck className="w-8 h-8 text-[#C9A227] flex-shrink-0" />
-              <div><div className="text-gray-900 font-semibold text-sm">Paiement Sécurisé</div><div className="text-gray-500 text-xs">FedaPay & Mobile Money</div></div>
+              <div>
+                <div className="text-gray-900 font-semibold text-sm">{t('home.trust.payment')}</div>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <img loading="lazy" src="/images/payments/mtn.webp" alt="MTN MoMo" className="h-5 w-auto object-contain" />
+                  <img loading="lazy" src="/images/payments/moov-flooz.webp" alt="Moov Money" className="h-5 w-auto object-contain" />
+                  <img loading="lazy" src="/images/payments/celtiis.svg" alt="Celtiis" className="h-5 w-auto object-contain" />
+                  <span className="text-gray-300 select-none" aria-hidden="true">|</span>
+                  <img loading="lazy" src="/images/payments/visa.svg" alt="Visa" className="h-3.5 w-auto object-contain" />
+                  <img loading="lazy" src="/images/payments/mastercard.svg" alt="Mastercard" className="h-4 w-auto object-contain" />
+                </div>
+              </div>
             </div>
             <div className="flex items-center gap-3 p-4 bg-white border border-[#C9A227]/20 rounded-xl">
               <Zap className="w-8 h-8 text-[#C9A227] flex-shrink-0" />
-              <div><div className="text-gray-900 font-semibold text-sm">Accès Instantané</div><div className="text-gray-500 text-xs">Téléchargement immédiat</div></div>
+              <div><div className="text-gray-900 font-semibold text-sm">{t('home.trust.instant')}</div><div className="text-gray-500 text-xs">{t('home.trust.instantText')}</div></div>
             </div>
-            <div className="flex items-center gap-3 p-4 bg-white border border-[#C9A227]/20 rounded-xl">
+            <Link to="/contact" className="flex items-center gap-3 p-4 bg-white border border-[#C9A227]/20 rounded-xl hover:border-[#C9A227]/50 transition-all">
               <Headphones className="w-8 h-8 text-[#C9A227] flex-shrink-0" />
-              <div><div className="text-gray-900 font-semibold text-sm">Support 24/7</div><div className="text-gray-500 text-xs">À votre écoute</div></div>
-            </div>
+              <div><div className="text-gray-900 font-semibold text-sm">{t('home.trust.support')}</div><div className="text-gray-500 text-xs">{t('home.trust.supportText')}</div></div>
+            </Link>
           </div>
         </div>
       </section>
@@ -564,10 +603,10 @@ export default function Home() {
             className="max-w-3xl mx-auto text-center bg-white border-2 border-gray-200 rounded-3xl p-12 hover:border-[#C9A227] transition-all duration-300"
           >
             <Users className="w-16 h-16 text-[#C9A227] mx-auto mb-6" />
-            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">Rejoignez notre communauté</h2>
-            <p className="text-gray-600 text-lg mb-8">Commencez votre voyage vers l'excellence dès aujourd'hui et profitez de contenus exclusifs</p>
-            <Link to="/login" className="inline-flex items-center gap-2 px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all">
-              Créer Mon Compte Gratuit <ArrowRight className="w-5 h-5" />
+            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 mb-4">{t('home.join.title')}</h2>
+            <p className="text-gray-600 text-lg mb-8">{t('home.join.text')}</p>
+            <Link to="/register" className="inline-flex items-center gap-2 px-8 py-4 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all">
+              {t('home.join.cta')} <ArrowRight className="w-5 h-5" />
             </Link>
           </motion.div>
         </div>

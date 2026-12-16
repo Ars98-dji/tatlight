@@ -1,11 +1,11 @@
 # URLs.py 
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
 from django.http import JsonResponse
 
-from .views import sitemap
+from .views import sitemap, spa
 from products.views import HomeDataView
 from django.utils import timezone
 from rest_framework import permissions
@@ -57,6 +57,7 @@ urlpatterns = [
     path('api/orders/', include('orders.urls', namespace='orders')),
     path('api/loyalty/', include('loyalty.urls', namespace='loyalty')),
     path('api/newsletter/', include('newsletter.urls', namespace='newsletter')),
+    path('api/contact/', include('contact.urls', namespace='contact')),
 
     # Sitemap (robots.txt y pointe)
     path('sitemap.xml', sitemap, name='sitemap'),
@@ -66,6 +67,11 @@ urlpatterns = [
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+
+# React app: every other URL is handled by the client-side router.
+urlpatterns += [
+    re_path(r'^(?!api/|admin/|media/|static/|sitemap\.xml).*$', spa, name='spa'),
+]
 
 # Configuration du site admin
 admin.site.site_header = "Administration Tatlight"

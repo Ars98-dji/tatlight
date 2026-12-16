@@ -31,3 +31,15 @@ def sitemap(request):
         'products': products,
     })
     return HttpResponse(xml, content_type='application/xml')
+
+
+def spa(request, *args, **kwargs):
+    """Serves the React app's index.html for every non-API URL (client-side routing)."""
+    from django.http import HttpResponse, HttpResponseNotFound
+
+    index = settings.FRONTEND_DIST / 'index.html'
+    if not index.is_file():
+        return HttpResponseNotFound('Front end not built. Run: cd frontend && npm run build')
+    response = HttpResponse(index.read_text(encoding='utf-8'))
+    response['Cache-Control'] = 'no-cache'
+    return response

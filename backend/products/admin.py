@@ -40,6 +40,10 @@ class ProductAdmin(admin.ModelAdmin):
         ('Caractéristiques', {
             'fields': ('features',)
         }),
+        ('English version (optional, falls back to French)', {
+            'fields': ('title_en', 'short_description_en', 'description_en', 'features_en'),
+            'classes': ('collapse',),
+        }),
         ('Statut', {
             'fields': ('is_featured', 'is_active', 'is_digital')
         }),

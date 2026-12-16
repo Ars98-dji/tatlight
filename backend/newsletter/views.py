@@ -1,8 +1,13 @@
-from rest_framework import status, permissions
+import csv
+
+from django.http import HttpResponse
+from rest_framework import status, permissions, generics, filters
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import NewsletterSubscribeSerializer
+from .models import NewsletterSubscriber
+from .serializers import NewsletterSubscribeSerializer, NewsletterSubscriberSerializer
 
 
 class NewsletterSubscribeView(APIView):
@@ -23,3 +28,37 @@ class NewsletterSubscribeView(APIView):
             {'message': 'Inscription confirmée'},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
+
+
+class AdminNewsletterListView(generics.ListAPIView):
+    """Liste de tous les abonnés (réservé admin)."""
+    queryset = NewsletterSubscriber.objects.all()
+    serializer_class = NewsletterSubscriberSerializer
+    permission_classes = [permissions.IsAdminUser]
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['email']
+
+
+class AdminNewsletterDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Activation / désactivation ou suppression d'un abonné."""
+    queryset = NewsletterSubscriber.objects.all()
+    serializer_class = NewsletterSubscriberSerializer
+    permission_classes = [permissions.IsAdminUser]
+
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAdminUser])
+def admin_newsletter_export(request):
+    """Export CSV de tous les abonnés (encodé UTF-8 pour Excel)."""
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = 'attachment; filename="abonnes-newsletter.csv"'
+    response.write('\ufeff')
+    writer = csv.writer(response)
+    writer.writerow(['email', 'actif', 'inscrit_le'])
+    for subscriber in NewsletterSubscriber.objects.all():
+        writer.writerow([
+            subscriber.email,
+            'Oui' if subscriber.is_active else 'Non',
+            subscriber.created_at.strftime('%Y-%m-%d %H:%M'),
+        ])
+    return response

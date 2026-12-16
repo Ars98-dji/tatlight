@@ -9,4 +9,4 @@ Disallow: /admin/
 Disallow: /api/
 Disallow: /media/products/files/
 
-Sitemap: https://www.votre-domaine.com/sitemap.xml
+Sitemap: https://tatlight.com/sitemap.xml

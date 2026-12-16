@@ -47,11 +47,13 @@ class AdminUserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'email', 'first_name', 'last_name', 'full_name',
-            'avatar', 'is_active', 'is_staff', 'is_superuser', 'is_verified',
-            'date_joined', 'loyalty_points', 'loyalty_tier',
-            'total_purchases', 'language_preference'
+            'avatar', 'phone_number', 'address_line1', 'address_line2',
+            'city', 'postal_code', 'country', 'newsletter_subscribed',
+            'language_preference', 'is_active', 'is_staff', 'is_superuser',
+            'is_verified', 'date_joined', 'last_login',
+            'loyalty_points', 'loyalty_tier', 'total_purchases'
         ]
-        read_only_fields = ['id', 'email', 'date_joined', 'loyalty_points', 'loyalty_tier', 'is_verified']
+        read_only_fields = ['id', 'email', 'date_joined', 'last_login', 'loyalty_points', 'loyalty_tier', 'is_verified']
 
 
 class RegisterSerializer(serializers.ModelSerializer):

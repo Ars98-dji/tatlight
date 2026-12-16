@@ -13,8 +13,6 @@ class Order(models.Model):
     ]
 
     PAYMENT_METHODS = [
-        ('stripe', 'Carte bancaire (Stripe)'),
-        ('flutterwave', 'Mobile Money (Flutterwave)'),
         ('fedapay', 'Mobile Money (FedaPay)'),
         ('free', 'Gratuit'),
     ]
@@ -40,15 +38,7 @@ class Order(models.Model):
     )
     payment_method = models.CharField(
         max_length=20, choices=PAYMENT_METHODS,
-        default='stripe', verbose_name='Moyen de paiement'
-    )
-    stripe_payment_intent_id = models.CharField(
-        max_length=255, blank=True,
-        verbose_name='ID intention de paiement Stripe'
-    )
-    flutterwave_transaction_id = models.CharField(
-        max_length=255, blank=True,
-        verbose_name='ID transaction Flutterwave'
+        default='fedapay', verbose_name='Moyen de paiement'
     )
     fedapay_transaction_id = models.CharField(
         max_length=255, blank=True,

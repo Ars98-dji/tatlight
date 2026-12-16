@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
-import { authService } from '../services/api'
+import { authService, getApiError } from '../services/api'
 import Logo from '../components/Logo'
 import toast from 'react-hot-toast'
+import { useTranslation } from 'react-i18next'
 
 type Status = 'loading' | 'success' | 'already' | 'error'
 
@@ -11,6 +12,7 @@ const COUNTDOWN_SECONDS = 3
 export default function VerifyEmail() {
   const { uid, token } = useParams()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [status, setStatus] = useState<Status>('loading')
   const [message, setMessage] = useState('')
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS)
@@ -26,9 +28,9 @@ export default function VerifyEmail() {
     try {
       await authService.resendVerification(resendEmail.trim())
       setResent(true)
-      toast.success('Email de vérification renvoyé !')
-    } catch (error: any) {
-      toast.error(error.response?.data?.error || 'Erreur lors de l\'envoi de l\'email')
+      toast.success(t('auth.resent'))
+    } catch (error: unknown) {
+      toast.error(getApiError(error, t('verifyEmail.resendError')))
     } finally {
       setResending(false)
     }
@@ -39,13 +41,13 @@ export default function VerifyEmail() {
     async function verify() {
       if (!uid || !token) {
         setStatus('error')
-        setMessage('Lien de vérification invalide.')
+        setMessage(t('verifyEmail.invalidLink'))
         return
       }
       try {
         const data = await authService.verifyEmail(uid, token)
         if (!mounted) return
-        const msg = data.message || 'Email vérifié avec succès !'
+        const msg = data.message || t('verifyEmail.verified')
         if (msg.includes('déjà vérifié')) {
           setStatus('already')
         } else {
@@ -53,15 +55,15 @@ export default function VerifyEmail() {
         }
         setMessage(msg)
         setAuthenticated(!!data.tokens)
-      } catch (error: any) {
+      } catch (error: unknown) {
         if (!mounted) return
         setStatus('error')
-        const data = error.response?.data
-        setMessage(data?.error || data?.message || 'Ce lien est invalide ou expiré.')
+        setMessage(getApiError(error, t('verifyEmail.expired')))
       }
     }
     verify()
     return () => { mounted = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- verify once per link, not on language change
   }, [uid, token])
 
   useEffect(() => {
@@ -122,60 +124,60 @@ export default function VerifyEmail() {
 
             {status === 'loading' && (
               <>
-                <h1 className="text-2xl font-bold text-[#0D1B2A] mb-2">Vérification en cours…</h1>
-                <p className="text-gray-500">Nous confirmons votre adresse email.</p>
+                <h1 className="text-2xl font-bold text-[#0D1B2A] mb-2">{t('verifyEmail.loadingTitle')}</h1>
+                <p className="text-gray-500">{t('verifyEmail.loadingText')}</p>
               </>
             )}
 
             {status === 'success' && (
               <>
-                <h1 className="text-2xl font-bold text-[#0D1B2A] mb-2">Adresse email vérifiée</h1>
-                <p className="text-gray-500 mb-2">Votre compte Tatlight est maintenant pleinement actif.</p>
+                <h1 className="text-2xl font-bold text-[#0D1B2A] mb-2">{t('verifyEmail.successTitle')}</h1>
+                <p className="text-gray-500 mb-2">{t('verifyEmail.successText')}</p>
                 <p className="text-sm text-gray-400 mb-8">
-                  {authenticated ? `Redirection vers votre espace dans ${countdown} s…` : `Redirection vers la connexion dans ${countdown} s…`}
+                  {t(authenticated ? 'verifyEmail.redirectSpace' : 'verifyEmail.redirectLogin', { count: countdown })}
                 </p>
                 <Link
                   to={authenticated ? '/espace-utilisateur' : '/login'}
                   className="inline-block w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all"
                 >
-                  {authenticated ? 'Accéder à mon espace' : 'Se connecter maintenant'}
+                  {authenticated ? t('verifyEmail.goSpace') : t('verifyEmail.loginNow')}
                 </Link>
                 <p className="mt-6 text-xs text-gray-400">
-                  🔒 Votre email est vérifié. Seul le propriétaire du compte peut accéder à cette confirmation.
+                  {t('verifyEmail.secured')}
                 </p>
               </>
             )}
 
             {status === 'already' && (
               <>
-                <h1 className="text-2xl font-bold text-[#0D1B2A] mb-2">Email déjà vérifié</h1>
-                <p className="text-gray-500 mb-2">Votre adresse était déjà confirmée.</p>
+                <h1 className="text-2xl font-bold text-[#0D1B2A] mb-2">{t('verifyEmail.alreadyTitle')}</h1>
+                <p className="text-gray-500 mb-2">{t('verifyEmail.alreadyText')}</p>
                 <p className="text-sm text-gray-400 mb-8">
-                  {authenticated ? `Redirection vers votre espace dans ${countdown} s…` : `Redirection vers la connexion dans ${countdown} s…`}
+                  {t(authenticated ? 'verifyEmail.redirectSpace' : 'verifyEmail.redirectLogin', { count: countdown })}
                 </p>
                 <Link
                   to={authenticated ? '/espace-utilisateur' : '/login'}
                   className="inline-block w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all"
                 >
-                  {authenticated ? 'Accéder à mon espace' : 'Se connecter'}
+                  {authenticated ? t('verifyEmail.goSpace') : t('verifyEmail.login')}
                 </Link>
               </>
             )}
 
             {status === 'error' && (
               <>
-                <h1 className="text-2xl font-bold text-[#0D1B2A] mb-2">Lien invalide ou expiré</h1>
+                <h1 className="text-2xl font-bold text-[#0D1B2A] mb-2">{t('verifyEmail.errorTitle')}</h1>
                 <p className="text-gray-500 mb-6">{message}</p>
                 {resent ? (
                   <>
                     <div className="bg-[#C9A227]/10 border border-[#C9A227]/30 rounded-xl p-4 mb-6 text-sm text-gray-700">
-                      Un nouvel email de vérification a été envoyé. Cliquez sur le lien qu'il contient pour activer votre compte.
+                      {t('verifyEmail.resentText')}
                     </div>
                     <Link
                       to="/login"
                       className="inline-block w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all"
                     >
-                      Se connecter
+                      {t('verifyEmail.login')}
                     </Link>
                   </>
                 ) : (
@@ -185,7 +187,7 @@ export default function VerifyEmail() {
                       required
                       value={resendEmail}
                       onChange={e => setResendEmail(e.target.value)}
-                      placeholder="vous@exemple.com"
+                      placeholder={t('auth.emailPlaceholder')}
                       className="w-full px-4 py-3 bg-white border border-[#0D1B2A]/15 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#C9A227] focus:ring-2 focus:ring-[#C9A227]/20 transition-all"
                     />
                     <button
@@ -193,12 +195,12 @@ export default function VerifyEmail() {
                       disabled={resending}
                       className="w-full py-3.5 bg-[#C9A227] text-[#0D1B2A] rounded-full font-semibold hover:glow-gold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {resending ? 'Envoi…' : "Renvoyer l'email de vérification"}
+                      {resending ? t('auth.sending') : t('verifyEmail.resend')}
                     </button>
                   </form>
                 )}
                 <p className="text-xs text-gray-400">
-                  Si le problème persiste, contactez notre support à contact@tatlight.com.
+                  {t('verifyEmail.support')}
                 </p>
               </>
             )}

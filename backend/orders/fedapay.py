@@ -28,18 +28,22 @@ def _unwrap(data):
     return data
 
 
-def create_transaction(amount_xof, description, callback_url, customer_email, customer_firstname='', customer_lastname='', mode='mtn_open'):
+def create_transaction(amount_xof, description, callback_url, customer_email, customer_firstname='', customer_lastname='', customer_phone='', mode='mtn_open'):
+    customer = {
+        'email': customer_email,
+        'firstname': customer_firstname or customer_email.split('@')[0],
+        'lastname': customer_lastname or '',
+    }
+    if customer_phone:
+        customer['phone'] = customer_phone
+
     payload = {
         'description': description,
         'amount': amount_xof,
         'currency': {'iso': 'XOF'},
         'callback_url': callback_url,
         'mode': mode,
-        'customer': {
-            'email': customer_email,
-            'firstname': customer_firstname or customer_email.split('@')[0],
-            'lastname': customer_lastname or '',
-        },
+        'customer': customer,
     }
     resp = requests.post(
         f'{_base_url()}/transactions',

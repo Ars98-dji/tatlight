@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nouvelle commande {{ order.order_number }}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #FBF7EF; margin: 0; padding: 24px; }
+    .card { max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid rgba(201, 162, 39, 0.25); }
+    .head { background: #0D1B2A; color: #C9A227; padding: 24px; text-align: center; }
+    .head h1 { margin: 0; font-size: 20px; }
+    .head p { margin: 6px 0 0; color: rgba(255, 255, 255, 0.7); font-size: 13px; }
+    .body { padding: 24px; color: #1a1a1a; font-size: 14px; }
+    .info { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(201, 162, 39, 0.2); }
+    .info span { color: #666; }
+    .info strong { color: #0D1B2A; }
+    .total { font-size: 18px; font-weight: 700; color: #C9A227; }
+    a.button { display: inline-block; margin-top: 18px; padding: 12px 22px; background: #C9A227; color: #0D1B2A; border-radius: 999px; text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <h1>🛒 Nouvelle commande</h1>
+      <p>{{ order.order_number }} · {{ order.created_at|date:"d/m/Y H:i" }}</p>
+    </div>
+    <div class="body">
+      <div class="info"><span>Client</span><strong>{{ order.billing_name|default:"—" }}</strong></div>
+      <div class="info"><span>Email</span><strong>{{ order.billing_email }}</strong></div>
+      <div class="info"><span>Montant</span><strong class="total">{{ order.total_amount }}€</strong></div>
+      <div class="info"><span>Réduction</span><strong>-{{ order.discount_amount }}€</strong></div>
+      <div class="info"><span>Paiement</span><strong>FedaPay</strong></div>
+      {% for item in items %}
+      <div class="info"><span>Article</span><strong>{{ item.product_title }} × {{ item.quantity }}</strong></div>
+      {% endfor %}
+      <p style="text-align:center;">
+        <a class="button" href="{{ frontend_url }}/admin?tab=commandes">Gérer dans l'admin</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>

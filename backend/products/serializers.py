@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from .i18n import localize, wants_english
 from .models import Category, Product, ProductImage, ProductReview, ProductFeature
 
 
@@ -7,10 +8,13 @@ class CategorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Category
-        fields = ['id', 'name', 'slug', 'description', 'image', 'icon', 'product_count', 'order']
+        fields = ['id', 'name', 'name_en', 'slug', 'description', 'description_en', 'image', 'icon', 'product_count', 'order']
         extra_kwargs = {
             'slug': {'required': False, 'allow_blank': True},
         }
+
+    def to_representation(self, obj):
+        return localize(super().to_representation(obj), obj, ['name', 'description'], self.context)
 
     def get_product_count(self, obj):
         return obj.products.filter(is_active=True).count()
@@ -44,6 +48,9 @@ class ProductFeatureSerializer(serializers.ModelSerializer):
         model = ProductFeature
         fields = ['id', 'text', 'order']
 
+    def to_representation(self, obj):
+        return localize(super().to_representation(obj), obj, ['text'], self.context)
+
 
 class ProductListSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
@@ -58,6 +65,12 @@ class ProductListSerializer(serializers.ModelSerializer):
             'file_size', 'created_at'
         ]
 
+    def to_representation(self, obj):
+        data = localize(super().to_representation(obj), obj, ['title', 'short_description'], self.context)
+        if wants_english(self.context) and obj.category.name_en:
+            data['category_name'] = obj.category.name_en
+        return data
+
 
 class ProductDetailSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
@@ -70,11 +83,28 @@ class ProductDetailSerializer(serializers.ModelSerializer):
         model = Product
         fields = [
             'id', 'category', 'type', 'title', 'slug', 'description',
-            'short_description', 'price', 'compare_price', 'image', 'file',
+            'short_description', 'price', 'compare_price', 'image', 'has_file',
             'file_size', 'format', 'sales_count', 'rating', 'rating_count',
             'is_featured', 'is_digital', 'features', 'feature_list',
-            'images', 'reviews', 'has_purchased', 'created_at', 'updated_at'
+            'images', 'reviews', 'has_purchased', 'created_at', 'updated_at',
+            'title_en', 'short_description_en', 'description_en', 'features_en',
         ]
+
+    # The paid file itself is never exposed: buyers download it through
+    # /api/orders/download/<id>/, which checks the purchase.
+    has_file = serializers.SerializerMethodField()
+
+    def get_has_file(self, obj):
+        return bool(obj.file)
+
+    def to_representation(self, obj):
+        data = localize(super().to_representation(obj), obj, ['title', 'description', 'short_description', 'features'], self.context)
+        request = self.context.get('request')
+        if request is None or '/admin/' not in request.path:
+            # English sources are only needed by the back-office editor.
+            for field in ('title_en', 'short_description_en', 'description_en', 'features_en'):
+                data.pop(field, None)
+        return data
 
     def get_has_purchased(self, obj):
         request = self.context.get('request')
@@ -107,7 +137,7 @@ class ProductWriteSerializer(serializers.ModelSerializer):
             'category', 'type', 'title', 'slug', 'description',
             'short_description', 'price', 'compare_price', 'image', 'file',
             'file_size', 'format', 'is_featured', 'is_active', 'is_digital',
-            'features'
+            'features', 'title_en', 'short_description_en', 'description_en', 'features_en',
         ]
         extra_kwargs = {
             'slug': {'required': False, 'allow_blank': True},
