@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 // "Site réalisé par Arsène Djivoedo" card, shared by Luxe Agency, L'Excellence and TatLight.
 // Self-contained (own FR/EN texts, neutral colours) so the same file works in every project.
 
-const PORTFOLIO = 'https://arsenedjivoedo.vercel.app';
+const PORTFOLIO = 'https://arsene-djivoedo.vercel.app';
 const WHATSAPP = '22943448619';
 const STORAGE_KEY = 'madeby_dismissed_at';
 const HIDE_FOR_MS = 7 * 24 * 60 * 60 * 1000;
